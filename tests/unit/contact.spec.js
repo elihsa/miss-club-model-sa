@@ -1,5 +1,5 @@
 // Contact form handler: local stub mailer only, nothing is ever sent.
-const handler = require('../../api/contact');
+const handler = require('../../lib/contactHandler');
 
 function call(body, method = 'POST') {
   return new Promise((resolve) => {
@@ -93,3 +93,4 @@ describe('POST /api/contact', () => {
     expect((await call(good)).code).toBe(500);
   });
 });
+
