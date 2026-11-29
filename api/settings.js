@@ -12,8 +12,12 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 });
 
 const { setCors } = require('../lib/cors');
+const { isAdminRequest } = require('../lib/requireAdmin');
 
-function handler(req, res) {
+// Settings change the site's email routing and name, so writes are
+// admin-only: a valid Supabase session token for a known admin email.
+// GET stays public (site configuration only, no applicant data).
+async function handler(req, res) {
   setCors(req, res);
 
   if (req.method === 'OPTIONS') {
@@ -25,6 +29,9 @@ function handler(req, res) {
   }
 
   if (req.method === 'POST' || req.method === 'PUT') {
+    if (!(await isAdminRequest(req))) {
+      return res.status(401).json({ error: 'Unauthorized - admin sign-in required to change settings' });
+    }
     return updateSettings(req, res);
   }
 

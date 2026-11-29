@@ -44,11 +44,39 @@ describe('API Endpoints Contract', () => {
   });
 
   describe('GET /api/candidates', () => {
-    test('returns candidates list', async () => {
+    test('returns candidate display fields only, no applicant PII', async () => {
       const res = await fetch(`${BASE}/api/candidates`);
       expect(res.ok).toBe(true);
       const json = await res.json();
-      expect(Array.isArray(json) || json.status).toBeDefined();
+      expect(Array.isArray(json)).toBe(true);
+      const PRIVATE_FIELDS = ['email', 'phone', 'dob', 'address', 'height', 'occupation', 'education', 'instagram', 'talent', 'fullbody_url', 'video_url', 'emergency_name', 'emergency_phone', 'terms', 'media_release', 'headshot_name', 'headshot_type', 'headshot_size', 'fullbody_name', 'fullbody_type', 'fullbody_size', 'video_name', 'video_type', 'video_size'];
+      for (const row of json) {
+        for (const field of PRIVATE_FIELDS) {
+          expect(row).not.toHaveProperty(field);
+        }
+      }
+    });
+  });
+
+  describe('POST /api/settings - without auth', () => {
+    test('rejects unauthorized requests', async () => {
+      const res = await fetch(`${BASE}/api/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ site_name: 'unauth-test' })
+      });
+      expect(res.status).toBe(401);
+    });
+  });
+
+  describe('POST /api/events - without auth', () => {
+    test('rejects unauthorized requests', async () => {
+      const res = await fetch(`${BASE}/api/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'unauth test' })
+      });
+      expect(res.status).toBe(401);
     });
   });
 

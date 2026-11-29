@@ -26,11 +26,18 @@ function handler(req, res) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
+// Public candidate list for the site's candidate gallery and Spotlight.
+// Only display fields are returned. Applicant PII (dob, email, phone,
+// address, ID-style and emergency-contact fields, file metadata) stays
+// server-side; the signed-in admin dashboard reads full records through
+// Supabase directly.
+const PUBLIC_FIELDS = 'id, full_name, city, province, event_id, event_name, status, platform, essay, headshot_url, created_at';
+
 async function getCandidates(req, res) {
   try {
     const { data, error } = await supabase
       .from('applications')
-      .select('*')
+      .select(PUBLIC_FIELDS)
       .order('created_at', { ascending: false });
 
     if (error) throw error;
