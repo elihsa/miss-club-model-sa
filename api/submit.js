@@ -57,6 +57,8 @@ const { setCors } = require('../lib/cors');
 const { EMAIL_FROM } = require('../lib/emailFrom');
 
 function handler(req, res) {
+  // /api/contact is rewritten here (vercel.json) to stay under the 12 function limit.
+  if (req.query && req.query.form === 'contact') return require('../lib/contactHandler')(req, res);
   setCors(req, res);
 
   if (req.method === 'OPTIONS') {
@@ -271,3 +273,4 @@ async function submitApplication(req, res) {
 }
 
 module.exports = handler;
+
