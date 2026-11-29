@@ -767,12 +767,32 @@ function openTellMeMore(eventId, eventName) {
   document.getElementById('modalEventId').value = eventId;
   document.getElementById('modalEventName').textContent = eventName;
 
-  // Favorite candidate stays a free-choice field; applicant records are not
-  // readable from the public page (RLS), so no dropdown list is populated.
+  // Populate the favorite-candidate dropdown with approved candidates
+  // registered to THIS event (from /api/candidates). Fall back to an empty
+  // free-choice field if the list can't be loaded.
   const select = document.getElementById('modalFavoriteCandidate');
   if (select) {
     select.innerHTML = '<option value="">Select a candidate or leave blank</option>';
   }
+
+  fetch('/api/candidates', { cache: 'no-store' })
+    .then(r => (r.ok ? r.json() : []))
+    .then(list => {
+      const select2 = document.getElementById('modalFavoriteCandidate');
+      if (!select2) return;
+      const candidates = (Array.isArray(list) ? list : [])
+        .filter(c => c && c.status === 'approved' && c.event_id === eventId)
+        .map(c => ({ name: c.full_name || c.name || 'Candidate', id: c.id }));
+      // Reset then re-add the placeholder so repeated opens don't stack options.
+      select2.innerHTML = '<option value="">Select a candidate or leave blank</option>';
+      candidates.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        select2.appendChild(opt);
+      });
+    })
+    .catch(() => { /* keep the free-choice field */ });
 
   document.getElementById('tellMeMoreModal').classList.add('show');
   document.body.style.overflow = 'hidden';
