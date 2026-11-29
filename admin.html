@@ -296,6 +296,7 @@
   <div class="logo-text">Miss Club Model SA - Admin</div>
   <div class="nav-actions">
     <a href="/" class="btn-secondary" style="text-decoration:none; display:inline-block;">Visit Site</a>
+    <a href="/design-system" class="btn-secondary" style="text-decoration:none; display:inline-block;">Site Builder</a>
     <button class="btn-logout" id="logoutBtn" style="display:none">Logout</button>
   </div>
 </nav>
@@ -327,6 +328,7 @@
     <h1 id="pageTitle">Admin Dashboard</h1>
     <div class="toolbar-right">
       <button class="btn-primary" id="createEventBtn" style="display:none">+ Create Event</button>
+      <button class="btn-primary" id="createSponsorBtn" style="display:none">+ Add Sponsor</button>
       <button class="btn-primary" id="createUserBtn" style="display:none">+ Add Admin User</button>
       <button class="btn-primary" id="bulkEmailBtn" style="display:none">📧 Compose Email</button>
       <button class="btn-secondary" id="columnConfigBtn">Columns</button>
@@ -339,6 +341,7 @@
     <button class="tab-btn active" data-table="applications">Candidate Applications</button>
     <button class="tab-btn" data-table="event_organizers">Venue Partners</button>
     <button class="tab-btn" data-table="events">Events</button>
+    <button class="tab-btn" data-table="sponsors">Sponsors</button>
     <button class="tab-btn" data-table="email_settings">Email Settings</button>
     <button class="tab-btn" data-table="admin_users">User Management</button>
   </div>
@@ -459,6 +462,82 @@
       <div class="modal-actions">
         <button type="button" class="modal-close" id="eventModalClose">Cancel</button>
         <button type="submit" class="btn-primary">Create Event</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- SPONSOR CREATION MODAL -->
+<div class="modal" id="sponsorModal">
+  <div class="modal-content edit-modal event-form">
+    <h3>Add Sponsor</h3>
+    <p style="color:#888; font-size:0.8rem; margin-bottom:1rem;">Add a sponsor to display on the public site. Active sponsors appear in the "Our Sponsors" section on the homepage.</p>
+    <form id="sponsorCreationForm">
+      <div class="form-group full-width">
+        <label>Sponsor / Company Name *</label>
+        <input type="text" name="name" required placeholder="e.g., Acme Corporation">
+      </div>
+      <div class="form-group full-width">
+        <label>Logo URL</label>
+        <input type="text" name="logo_url" placeholder="https://... (image URL)">
+        <div class="media-preview" id="sponsorLogoPreview"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Website URL</label>
+          <input type="text" name="website_url" placeholder="https://sponsor.co.za">
+        </div>
+        <div class="form-group">
+          <label>Tier</label>
+          <select name="tier">
+            <option value="platinum">Platinum</option>
+            <option value="gold">Gold</option>
+            <option value="silver">Silver</option>
+            <option value="bronze">Bronze</option>
+            <option value="partner" selected>Partner</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group full-width">
+        <label>Description / Tagline</label>
+        <textarea name="description" rows="3" placeholder="Short description of the sponsor's partnership..."></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Contact Email</label>
+          <input type="email" name="contact_email" placeholder="contact@sponsor.co.za">
+        </div>
+        <div class="form-group">
+          <label>Contact Phone</label>
+          <input type="text" name="contact_phone" placeholder="+27 XX XXX XXXX">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Start Date</label>
+          <input type="date" name="start_date">
+        </div>
+        <div class="form-group">
+          <label>End Date</label>
+          <input type="date" name="end_date">
+        </div>
+        <div class="form-group">
+          <label>Display Order</label>
+          <input type="number" name="display_order" value="0" min="0">
+        </div>
+      </div>
+      <div class="form-group full-width">
+        <label>Internal Notes</label>
+        <textarea name="notes" rows="2" placeholder="Internal admin notes (not shown publicly)..."></textarea>
+      </div>
+      <div class="form-group checkbox-group">
+        <label style="display:flex; align-items:center; gap:8px;">
+          <input type="checkbox" name="is_active" checked> Active (visible on site)
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="modal-close" id="sponsorModalClose">Cancel</button>
+        <button type="submit" class="btn-primary">Add Sponsor</button>
       </div>
     </form>
   </div>
@@ -751,6 +830,29 @@ const tableSchemas = {
     hasStatus: true,
     hasActions: true,
   },
+  sponsors: {
+    title: 'Sponsors',
+    allColumns: [
+      { key: 'name', label: 'Sponsor Name', required: true, sortable: true },
+      { key: 'logo_url', label: 'Logo', sortable: false },
+      { key: 'website_url', label: 'Website', sortable: false },
+      { key: 'tier', label: 'Tier', sortable: true },
+      { key: 'is_active', label: 'Active', sortable: true },
+      { key: 'display_order', label: 'Order', sortable: true },
+      { key: 'description', label: 'Description', sortable: false },
+      { key: 'contact_email', label: 'Contact Email', sortable: true },
+      { key: 'contact_phone', label: 'Contact Phone', sortable: true },
+      { key: 'start_date', label: 'Start Date', sortable: true },
+      { key: 'end_date', label: 'End Date', sortable: true },
+      { key: 'notes', label: 'Notes', sortable: false },
+      { key: 'created_at', label: 'Created', sortable: true },
+    ],
+    defaultColumns: ['name', 'logo_url', 'website_url', 'tier', 'is_active', 'display_order', 'created_at'],
+    statusOptions: [],
+    hasStatus: false,
+    hasActions: true,
+    isSponsors: true,
+  },
   email_settings: {
     title: 'Email Settings',
     allColumns: [
@@ -840,6 +942,11 @@ const columnModalClose = document.getElementById('columnModalClose');
 const columnConfigBtn = document.getElementById('columnConfigBtn');
 const pageTitle = document.getElementById('pageTitle');
 const posterPreview = document.getElementById('posterPreview');
+const createSponsorBtn = document.getElementById('createSponsorBtn');
+const sponsorModal = document.getElementById('sponsorModal');
+const sponsorCreationForm = document.getElementById('sponsorCreationForm');
+const sponsorModalClose = document.getElementById('sponsorModalClose');
+const sponsorLogoPreview = document.getElementById('sponsorLogoPreview');
 
 // Check session on load
 async function checkSession() {
@@ -1095,6 +1202,8 @@ async function loadData() {
 
   // Show/hide create event button (always visible when on the Events tab, incl. sub-tabs)
   createEventBtn.style.display = (currentTable === 'events' || currentTable === 'interested_parties' || currentTable === 'event_interest_subscriptions') ? 'inline-flex' : 'none';
+  // Show/hide create sponsor button
+  createSponsorBtn.style.display = currentTable === 'sponsors' ? 'inline-flex' : 'none';
   // Show/hide create user button
   createUserBtn.style.display = currentTable === 'admin_users' ? 'inline-flex' : 'none';
   // Show/hide bulk email button
@@ -1129,6 +1238,8 @@ async function loadData() {
   // For events in admin panel, load ALL events (not just launched)
   if (currentTable === 'events') {
     query = query.order('event_date', { ascending: true });
+  } else if (currentTable === 'sponsors') {
+    query = query.order('display_order', { ascending: true });
   } else {
     query = query.order('created_at', { ascending: false });
   }
@@ -1262,6 +1373,15 @@ function updateStats() {
     statCards[2].querySelector('h3').textContent = stats.unsubscribed;
     statCards[2].querySelector('p').textContent = 'Unsubscribed';
     statCards[3].style.display = 'none';
+  } else if (currentTable === 'sponsors') {
+    const activeCount = allRecords.filter(r => r.is_active).length;
+    statCards[0].querySelector('h3').textContent = stats.total;
+    statCards[0].querySelector('p').textContent = 'Total Sponsors';
+    statCards[1].querySelector('h3').textContent = activeCount;
+    statCards[1].querySelector('p').textContent = 'Active';
+    statCards[2].querySelector('h3').textContent = stats.total - activeCount;
+    statCards[2].querySelector('p').textContent = 'Inactive';
+    statCards[3].style.display = 'none';
   } else if (currentTable === 'email_settings' || currentTable === 'admin_users') {
     statCards.forEach(c => c.style.display = 'none');
   }
@@ -1339,6 +1459,17 @@ function renderTable() {
         } else {
           cellsHtml += '<td class="empty-cell">No poster</td>';
         }
+      } else if (colKey === 'logo_url') {
+        if (value) {
+          cellsHtml += `<td><img class="poster-thumb" src="${value}" onclick="openMediaModal('${value}', false)" title="Click to view"></td>`;
+        } else {
+          cellsHtml += '<td class="empty-cell">No logo</td>';
+        }
+      } else if (colKey === 'is_active') {
+        const active = !!record[colKey];
+        cellsHtml += `<td><span class="status-badge ${active ? 'status-approved' : 'status-declined'}">${active ? 'Active' : 'Inactive'}</span></td>`;
+      } else if (colKey === 'tier') {
+        cellsHtml += `<td><span class="status-badge" style="text-transform:capitalize; background:${value ? 'var(--gold-light)' : 'transparent'}; color:${value ? 'var(--dark)' : '#888'};">${value || '—'}</span></td>`;
       } else if (colKey === 'event_id' && value) {
         const event = allRecords.find(e => e.id === value && currentTable === 'events') ||
                       eventCache?.find(e => e.id === value);
@@ -1370,6 +1501,14 @@ function renderTable() {
         // Admin user management: show Remove button only
         actionsHtml = '<div class="action-btns">';
         actionsHtml += `<button class="action-btn btn-delete" onclick="deleteUserHandler('${record.id}', '${record.email}')">Remove</button>`;
+        actionsHtml += '</div>';
+      } else if (schema.isSponsors) {
+        // Sponsors: View + Edit + Delete
+        const recordId = record.id;
+        actionsHtml = '<div class="action-btns">';
+        actionsHtml += `<button class="action-btn btn-view" onclick="viewRecord('${recordId}')">View</button>`;
+        actionsHtml += `<button class="action-btn btn-edit" onclick="editRecord('${recordId}')">Edit</button>`;
+        actionsHtml += `<button class="action-btn btn-delete" onclick="deleteSponsor('${recordId}')">Delete</button>`;
         actionsHtml += '</div>';
       } else {
       // Every table uses its row UUID (event_interest_subscriptions has one too;
@@ -1683,6 +1822,33 @@ async function viewRecord(id) {
         <button class="action-btn btn-decline" onclick="modalUpdateStatus('${record.id}', 'unsubscribed')" ${subStatus === 'unsubscribed' ? 'disabled' : ''}>Unsubscribe</button>
       </div>
     `;
+  } else if (currentTable === 'sponsors') {
+    // Sponsor detail view
+    const active = !!record.is_active;
+    html = `
+      <div class="detail-header" style="flex-direction:column; align-items:center; text-align:center;">
+        ${record.logo_url ? `<img src="${record.logo_url}" alt="${record.name || 'Sponsor logo'}" style="max-width:220px; max-height:140px; object-fit:contain; border-radius:8px; border:1px solid var(--gold-dark); margin-bottom:20px; background:#fff; padding:12px;">` : '<div class="detail-avatar" style="background:var(--dark); border:2px solid var(--gold-dark); display:flex; align-items:center; justify-content:center; color:var(--gold); width:120px; height:80px;">No Logo</div>'}
+        <div class="detail-info" style="max-width:600px;">
+          <h3>${record.name || 'Unnamed Sponsor'}</h3>
+          <div class="detail-email">${record.tier ? `<span class="status-badge" style="text-transform:capitalize; background:var(--gold-light); color:var(--dark);">${record.tier}</span>` : ''} ${active ? '<span class="status-badge status-approved">Active</span>' : '<span class="status-badge status-declined">Inactive</span>'}</div>
+        </div>
+      </div>
+      <div class="detail-grid">
+        <div class="detail-field full-width"><label>Description</label><span>${record.description || 'No description'}</span></div>
+        <div class="detail-field"><label>Website</label><span>${record.website_url ? `<a href="${record.website_url}" target="_blank">${record.website_url}</a>` : '—'}</span></div>
+        <div class="detail-field"><label>Contact Email</label><span>${record.contact_email || '—'}</span></div>
+        <div class="detail-field"><label>Contact Phone</label><span>${record.contact_phone || '—'}</span></div>
+        <div class="detail-field"><label>Display Order</label><span>${record.display_order ?? 0}</span></div>
+        <div class="detail-field"><label>Start Date</label><span>${record.start_date || '—'}</span></div>
+        <div class="detail-field"><label>End Date</label><span>${record.end_date || '—'}</span></div>
+        <div class="detail-field full-width"><label>Notes</label><span>${record.notes || '—'}</span></div>
+        <div class="detail-field full-width"><label>Created</label><span>${record.created_at ? new Date(record.created_at).toLocaleString() : '—'}</span></div>
+      </div>
+      <div class="detail-actions">
+        <button class="action-btn btn-edit" onclick="modalEditRecord('${id}')">Edit</button>
+        <button class="action-btn btn-delete" onclick="modalDeleteSponsor('${id}')">Delete</button>
+      </div>
+    `;
   } else {
     // Standard detail view for other tables (event_organizers, etc.)
     for (const [key, value] of Object.entries(record)) {
@@ -1971,6 +2137,53 @@ function editRecord(id) {
           <div class="media-preview" id="editPosterPreview"></div>
         </div>
       `;
+    } else if (col.key === 'logo_url') {
+      fieldsHtml += `
+        <div class="form-group full-width">
+          <label>${col.label}</label>
+          <input type="text" name="${col.key}" value="${value}" ${col.required ? 'required' : ''} placeholder="https://...">
+          <div class="media-preview" id="editSponsorLogoPreview"></div>
+        </div>
+      `;
+    } else if (col.key === 'tier') {
+      const tiers = ['platinum', 'gold', 'silver', 'bronze', 'partner'];
+      fieldsHtml += `
+        <div class="form-group">
+          <label>${col.label}</label>
+          <select name="${col.key}">
+            ${tiers.map(t => `<option value="${t}" ${t === value ? 'selected' : ''}>${t.charAt(0).toUpperCase() + t.slice(1)}</option>`).join('')}
+          </select>
+        </div>
+      `;
+    } else if (col.key === 'is_active') {
+      fieldsHtml += `
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+            <input type="checkbox" name="is_active" ${record[col.key] ? 'checked' : ''}> ${col.label}
+          </label>
+        </div>
+      `;
+    } else if (col.key === 'display_order') {
+      fieldsHtml += `
+        <div class="form-group">
+          <label>${col.label}</label>
+          <input type="number" name="${col.key}" value="${value}" min="0">
+        </div>
+      `;
+    } else if (col.key === 'start_date' || col.key === 'end_date') {
+      fieldsHtml += `
+        <div class="form-group">
+          <label>${col.label}</label>
+          <input type="date" name="${col.key}" value="${value}" ${col.required ? 'required' : ''}>
+        </div>
+      `;
+    } else if (col.key === 'notes' || col.key === 'description') {
+      fieldsHtml += `
+        <div class="form-group full-width">
+          <label>${col.label}</label>
+          <textarea name="${col.key}" rows="3">${value}</textarea>
+        </div>
+      `;
     } else {
       fieldsHtml += `
         <div class="form-group">
@@ -1993,6 +2206,15 @@ function editRecord(id) {
       editPosterPreview.innerHTML = url ? `<img src="${url}" alt="Poster preview" style="max-width:200px; max-height:120px; border-radius:6px; border:1px solid var(--gold-dark);">` : '';
     });
   }
+  // Sponsor logo preview for edit form
+  const editSponsorLogoInput = document.querySelector('input[name="logo_url"]');
+  const editSponsorLogoPreview = document.getElementById('editSponsorLogoPreview');
+  if (editSponsorLogoInput && editSponsorLogoPreview) {
+    editSponsorLogoInput.addEventListener('input', (e) => {
+      const url = e.target.value;
+      editSponsorLogoPreview.innerHTML = url ? `<img src="${url}" alt="Logo preview" style="max-width:140px; max-height:90px; object-fit:contain; border-radius:6px; border:1px solid var(--gold-dark);">` : '';
+    });
+  }
 }
 
 editModalClose.addEventListener('click', () => editModal.classList.remove('show'));
@@ -2003,6 +2225,33 @@ editForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const formData = new FormData(editForm);
   const updates = Object.fromEntries(formData);
+
+  // Remove empty strings (keep meaningful empties for optional fields)
+  Object.keys(updates).forEach(key => {
+    if (updates[key] === '') delete updates[key];
+  });
+
+  // Convert sponsor checkbox to boolean
+  if (currentTable === 'sponsors') {
+    if ('is_active' in updates) updates.is_active = updates.is_active === 'on' || updates.is_active === true;
+    else updates.is_active = false;
+  }
+
+  if (currentTable === 'sponsors') {
+    // Route through supabase directly (authenticated session passes RLS update policy)
+    try {
+      const { error } = await supabase
+        .from('sponsors')
+        .update(updates)
+        .eq('id', currentRecordId);
+      if (error) throw error;
+      editModal.classList.remove('show');
+      loadData();
+    } catch (err) {
+      alert('Error updating sponsor: ' + err.message);
+    }
+    return;
+  }
 
   const response = await fetch('/api/admin', {
     method: 'POST',
@@ -2034,8 +2283,6 @@ createEventBtn.addEventListener('click', () => {
   posterPreview.innerHTML = '';
   eventModal.classList.add('show');
 });
-
-// Bulk Email
 bulkEmailBtn.addEventListener('click', openBulkEmailModal);
 
 eventModalClose.addEventListener('click', () => eventModal.classList.remove('show'));
@@ -2085,6 +2332,77 @@ eventCreationForm.addEventListener('submit', async (e) => {
     alert('Error creating event: ' + err.message);
   }
 });
+
+// ============================================
+// SPONSORS
+// ============================================
+
+// Add Sponsor
+createSponsorBtn.addEventListener('click', () => {
+  sponsorCreationForm.reset();
+  sponsorLogoPreview.innerHTML = '';
+  // default display_order to 0
+  sponsorCreationForm.display_order.value = 0;
+  sponsorModal.classList.add('show');
+});
+
+sponsorModalClose.addEventListener('click', () => sponsorModal.classList.remove('show'));
+sponsorModal.addEventListener('click', (e) => { if (e.target === sponsorModal) sponsorModal.classList.remove('show'); });
+
+// Logo URL preview
+sponsorCreationForm.logo_url.addEventListener('input', (e) => {
+  const url = e.target.value;
+  sponsorLogoPreview.innerHTML = url ? `<img src="${url}" alt="Logo preview" style="max-width:140px; max-height:90px; object-fit:contain; border-radius:6px; border:1px solid var(--gold-dark);">` : '';
+});
+
+// Insert sponsor via supabase (authenticated session passes RLS insert policy)
+sponsorCreationForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const formData = new FormData(sponsorCreationForm);
+  const data = Object.fromEntries(formData);
+
+  // Remove empty strings
+  Object.keys(data).forEach(key => {
+    if (data[key] === '') delete data[key];
+  });
+
+  if (data.is_active === 'on') data.is_active = true;
+  else data.is_active = false;
+
+  try {
+    const { data: inserted, error } = await supabase
+      .from('sponsors')
+      .insert(data);
+    if (error) throw error;
+    sponsorModal.classList.remove('show');
+    loadData();
+  } catch (err) {
+    alert('Error adding sponsor: ' + err.message);
+  }
+});
+
+// Delete sponsor via supabase
+async function deleteSponsor(id) {
+  const record = allRecords.find(r => r.id === id);
+  const name = record ? record.name : 'this sponsor';
+  if (!confirm(`Delete sponsor "${name}"? This cannot be undone.`)) return;
+  try {
+    const { error } = await supabase
+      .from('sponsors')
+      .delete()
+      .eq('id', id);
+    if (error) throw error;
+    loadData();
+  } catch (err) {
+    alert('Error deleting sponsor: ' + err.message);
+  }
+}
+
+// Modal action wrapper - close modal then delete sponsor
+function modalDeleteSponsor(id) {
+  closeDetailModal();
+  setTimeout(() => deleteSponsor(id), 150);
+}
 
 // ============================================
 // ADMIN USER MANAGEMENT

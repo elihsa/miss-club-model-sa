@@ -201,6 +201,29 @@ Newsletter signups.
 | `email` | `text` | |
 | `created_at` | `timestamptz` | |
 
+### Table: `sponsors`
+Site sponsors, managed from the Admin dashboard "Sponsors" tab.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` (PK) | |
+| `name` | `text` (NOT NULL) | Sponsor / company name |
+| `logo_url` | `text` | Public URL to uploaded logo (in `sponsors` bucket) |
+| `website_url` | `text` | Link wrapped around the logo on the homepage |
+| `tier` | `text` | `platinum`, `gold`, `silver`, `bronze`, or `partner` (drives size/emphasis) |
+| `description` | `text` | Short blurb shown in the admin detail view |
+| `contact_email` | `text` | Sponsor contact email (admin only) |
+| `contact_phone` | `text` | Sponsor contact phone (admin only) |
+| `is_active` | `boolean` | Default true; only active+in-date sponsors show publicly |
+| `display_order` | `int` | Sort order within tier |
+| `start_date` | `date` | Optional; sponsor only public from this date |
+| `end_date` | `date` | Optional; sponsor only public until this date |
+| `notes` | `text` | Internal notes (admin only) |
+| `created_at` | `timestamptz` | |
+| `updated_at` | `timestamptz` | |
+
+**RLS:** `authenticated` role gets full CRUD (admin). `anon` gets a read-only policy returning only rows where `is_active = true` AND within the `start_date`/`end_date` window — so the public homepage only ever shows active, currently-running sponsors.
+
 ---
 
 ## 5. Supabase Storage
@@ -210,6 +233,7 @@ Newsletter signups.
 | `videos` | Candidate headshots, full-body photos, intro videos | Yes | 50 MB | `video/mp4`, `video/webm`, `video/quicktime`, `image/jpeg`, `image/png` |
 | `events` | Event poster images | Yes | — | `image/*` |
 | `applications` | Candidate submission files | Yes | — | `image/*`, `video/*` |
+| `sponsors` | Sponsor logos | Yes | 5 MB | `image/jpeg`, `image/png`, `image/webp`, `image/svg+xml` |
 
 ---
 
@@ -250,13 +274,31 @@ All under `/api/` (Vercel serverless functions).
 
 | File | URL | Purpose |
 |---|---|---|
-| `index.html` | `/` | Hero, about, gallery, events preview, candidate application form, venue partner form, newsletter signup |
+| `index.html` | `/` | Hero, about, gallery, events preview (each event has **Apply for this Event** + **Tell Me More** buttons), candidate application form, venue partner form, newsletter signup, **Our Sponsors** |
 | `events.html` | `/events.html` | Event listings, event detail modals, registration/waitlist forms |
 | `admin.html` | `/admin.html` | Full admin dashboard (analytics, candidates, venues, events, registrations, interest, email settings, **user management**, media, style builder) |
 | `terms.html` | `/terms.html` | Terms & Conditions legal page |
 | `privacy.html` | `/privacy.html` | Privacy Policy (POPIA compliant) |
 | `contact.html` | `/contact.html` | Contact information |
 | `design-system-builder.html` | `/design-system` | Visual style builder tool (via rewrite in `vercel.json`) |
+
+### Event Interest — "Tell Me More"
+
+Every event card on the **homepage** (`index.html`) and the **events page** (`events.html`) carries a **Tell Me More** button. Clicking it opens a modal that lets a visitor submit their contact details (email required, phone/favourite candidate/message optional) to be told more about that specific event.
+
+- **Modal fields:** email (required), phone, favourite candidate (optional), message (optional), terms-acceptance checkbox (required)
+- **POST** to `/api/event-interest` (writes an `event_interest_subscriptions` row linked to the event)
+- Duplicate email + event returns `409` and the modal confirms "already on the list"
+- The modal is styled with the shared `--gold`/`--dark` palette and is CMS-editable via the `modalTitle`, `modalIntro`, `modalLabel*`, `modalPlaceholder*`, `modalOption*`, `modalTextTerms`, `modalBtnSubmit` keys
+
+### Our Sponsors (homepage)
+A section at the bottom of `index.html` (above the footer) displays sponsor logos. It loads directly from the Supabase `sponsors` table using the publishable anon key — the RLS policy filters to active sponsors within their active date window, so no serverless function is required (keeps the Vercel Hobby 12-function limit).
+
+- **Display:** responsive grid of logo cards. Platinum = largest/brightest, then Gold, Silver, Bronze, Partner (tier drives size/emphasis).
+- **Linking:** if a sponsor has a `website_url`, the logo is wrapped in a link opening in a new tab.
+- **No-logo fallback:** a sponsor without a `logo_url` shows its name as text.
+- **Empty state:** when no active sponsors exist, it shows "Sponsor logos will appear here soon."
+- **Titles:** `Our Sponsors` (heading) and `Proudly supported by our valued partners` (subtitle) — both CMS-editable via `sponsorsTitle` and `sponsorsSubtitle` keys.
 
 ### Admin Dashboard Tabs
 
@@ -269,6 +311,7 @@ The admin panel (`/admin.html`) provides the following management views:
 | Venue Partners | Review venue partnership proposals | View, Approve, Decline, Delete |
 | Events | Create, edit, and launch events | Create Event, Edit, Delete |
 | Event Interest List | Manage bulk email subscriptions for events | Bulk Email |
+| Sponsors | Manage site sponsors (logos + details) shown on homepage "Our Sponsors" | Add, View, Edit, Delete |
 
 **Column configuration (all admin tables):** per-table hide/show, drag-reorder (required columns reorderable, hide stays locked) and drag-width resize; persisted in localStorage (`admin_column_config`, `admin_colwidths_<table>`).
 | Email Settings | Configure email recipients and signatures | Update settings |

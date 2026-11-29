@@ -40,14 +40,30 @@ test.describe('Visual Regression Baselines', () => {
           timeout: 15000,
         });
 
-        // Wait for fonts and lazy-loaded images
-        await pageInstance.waitForLoadState('networkidle').catch(() => {});
-        await pageInstance.waitForTimeout(1500);
+        // Wait for fonts and lazy-loaded images (bounded — homepage never truly reaches networkidle)
+        await pageInstance.waitForLoadState('networkidle', { timeout: 3000 }).catch(() => {});
+        await pageInstance.waitForTimeout(1000);
+        // Wait for lazy-loaded images to settle (per-image timeout so we can't hang)
+        await pageInstance.evaluate(async () => {
+          const imgs = Array.from(document.images);
+          await Promise.all(imgs.map(img =>
+            new Promise(r => {
+              if (img.complete) return r(0);
+              const t = setTimeout(r, 5000);
+              img.onload = () => { clearTimeout(t); r(0); };
+              img.onerror = () => { clearTimeout(t); r(0); };
+            })
+          ));
+        }).catch(() => {});
+        await pageInstance.waitForTimeout(500);
 
         // Use viewport screenshot to avoid WebKit 32767px fullPage limit
         const screenshot = await pageInstance.screenshot({ fullPage: false });
         expect(screenshot).toMatchSnapshot(`${page.label}-${viewport.name}.png`, {
           threshold: 0.1,
+          // Live site has dynamic content (hero fade-in, event data, timestamps);
+          // allow a small fraction of pixels to legitimately differ.
+          maxDiffPixelRatio: 0.01,
         });
 
         await context.close();

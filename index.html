@@ -604,6 +604,31 @@
   .form-message.success { background: #1a472a; color: var(--green); display: block; border: 1px solid var(--green); }
   .form-message.error { background: #4a1a1a; color: var(--red); display: block; border: 1px solid var(--red); }
 
+  /* TELL ME MORE MODAL */
+  .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; align-items: center; justify-content: center; padding: 20px; }
+  .modal.show { display: flex; }
+  .modal-content { background: var(--dark); border: 2px solid var(--gold); border-radius: 16px; padding: 40px; max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto; position: relative; }
+  .modal-content h3 { color: var(--gold); margin-bottom: 8px; font-size: 1.5rem; text-align: center; }
+  .modal-content .modal-event-name { color: var(--gold-light); text-align: center; margin-bottom: 24px; font-size: 1.1rem; }
+  .modal-content .modal-intro { color: #999; text-align: center; margin-bottom: 30px; font-size: 0.95rem; line-height: 1.7; }
+  .modal-close { position: absolute; top: 16px; right: 16px; background: none; border: none; color: #888; font-size: 1.5rem; cursor: pointer; transition: color 0.3s; }
+  .modal-close:hover { color: var(--gold); }
+  .modal-form .form-group { margin-bottom: 20px; }
+  .modal-form .form-group label { display: block; color: var(--gold); margin-bottom: 8px; font-size: 0.9rem; font-weight: 600; }
+  .modal-form .form-group input, .modal-form .form-group select, .modal-form .form-group textarea {
+    width: 100%; padding: 14px; background: var(--black); border: 1px solid var(--gold-dark);
+    border-radius: 8px; color: var(--cream); font-family: 'Inter', sans-serif; font-size: 1rem;
+  }
+  .modal-form .form-group input:focus, .modal-form .form-group select:focus, .modal-form .form-group textarea:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(201,168,76,0.15); }
+  .modal-form .checkbox-group { display: flex; align-items: flex-start; gap: 10px; }
+  .modal-form .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--gold); flex-shrink: 0; }
+  .modal-form .checkbox-group label { color: #ccc; font-weight: normal; font-size: 0.85rem; line-height: 1.5; cursor: pointer; }
+  .modal-form .form-submit { width: 100%; padding: 16px; font-size: 1rem; background: var(--gold); color: var(--black); border: 2px solid var(--gold); border-radius: 8px; font-weight: 600; font-family: var(--font-button); cursor: pointer; transition: all 0.3s; margin-top: 8px; }
+  .modal-form .form-submit:hover { background: transparent; color: var(--gold); }
+  .modal-form .form-message { text-align: center; padding: 12px; border-radius: 8px; margin-top: 16px; display: none; font-weight: 500; }
+  .modal-form .form-message.success { background: #1a472a; color: var(--green); display: block; border: 1px solid var(--green); }
+  .modal-form .form-message.error { background: #4a1a1a; color: var(--red); display: block; border: 1px solid var(--red); }
+
   /* VENUE PARTNER */
   #venue-partner { background: linear-gradient(180deg, var(--dark) 0%, var(--darker) 100%); }
   .venue-content { max-width: 900px; margin: 0 auto; }
@@ -679,6 +704,77 @@
   }
   .newsletter-form .btn {
     white-space: nowrap;
+  }
+
+  /* SPONSORS */
+  .sponsors-section {
+    background: linear-gradient(135deg, var(--black) 0%, var(--darker) 100%);
+    border-top: 1px solid var(--gold-dark);
+    padding: 80px var(--section-px);
+    text-align: center;
+  }
+  .sponsors-header {
+    max-width: 720px;
+    margin: 0 auto 50px;
+  }
+  .sponsors-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 20px;
+    max-width: 1100px;
+    margin: 0 auto;
+    align-items: center;
+  }
+  .sponsor-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 96px;
+    padding: 18px;
+    background: var(--dark);
+    border: 1px solid var(--gold-dark);
+    border-radius: var(--radius);
+    transition: transform 0.3s, box-shadow 0.3s, border-color 0.3s;
+  }
+  .sponsor-item:hover {
+    transform: translateY(-4px);
+    border-color: var(--gold);
+    box-shadow: 0 8px 24px rgba(201,168,76,0.15);
+  }
+  .sponsor-item a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    text-decoration: none;
+  }
+  .sponsor-item img {
+    max-width: 120px;
+    max-height: 56px;
+    object-fit: contain;
+    filter: grayscale(0.4);
+    opacity: 0.85;
+    transition: filter 0.3s, opacity 0.3s;
+  }
+  .sponsor-item:hover img {
+    filter: grayscale(0);
+    opacity: 1;
+  }
+  .sponsor-item.sponsor-platinum { border-color: var(--gold); }
+  .sponsor-item.sponsor-platinum img { max-width: 160px; max-height: 72px; filter: none; opacity: 1; }
+  .sponsor-item.sponsor-gold { border-color: var(--gold-dark); }
+  .sponsor-item.sponsor-gold img { max-width: 140px; max-height: 64px; }
+  .sponsor-item.no-logo {
+    color: var(--gold-light);
+    font-family: var(--font-heading);
+    font-size: 0.95rem;
+    letter-spacing: 0.5px;
+  }
+  .sponsors-empty {
+    color: #888;
+    font-style: italic;
+    grid-column: 1 / -1;
   }
 
   /* FOOTER */
@@ -1302,6 +1398,17 @@
   </div>
 </section>
 
+<!-- SPONSORS -->
+<section class="sponsors-section" id="sponsors">
+  <div class="sponsors-header reveal">
+    <h2 class="section-title" data-cms-key="sponsorsTitle">Our Sponsors</h2>
+    <p class="section-subtitle" data-cms-key="sponsorsSubtitle">Proudly supported by our valued partners</p>
+  </div>
+  <div class="sponsors-grid" id="sponsorsGrid">
+    <p class="sponsors-empty" id="sponsorsEmpty" style="display:none;">Sponsor logos will appear here soon.</p>
+  </div>
+</section>
+
 <!-- FOOTER -->
 <footer>
   <p>© 2026 Miss Club Model SA. All rights reserved. |
@@ -1605,7 +1712,10 @@ function renderEvents(events) {
           <span>📍 ${event.location || 'TBA'}</span>
         </div>
         <p>${event.description || 'Event details coming soon.'}</p>
-        <a href="#apply" class="btn" data-event="${event.id}">Apply for this Event</a>
+        <div class="event-actions" style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
+          <a href="#apply" class="btn" data-event="${event.id}">Apply for this Event</a>
+          <button class="btn btn-secondary" onclick="openTellMeMore('${event.id}', '${event.name.replace(/'/g, "\\'")}')">Tell Me More</button>
+        </div>
       </div>
     </article>
   `).join('');
@@ -1622,6 +1732,75 @@ function renderEvents(events) {
       }
     });
   });
+}
+
+// ============================================
+// TELL ME MORE MODAL
+// ============================================
+// Module scripts do not create globals; inline onclick handlers need these.
+window.openTellMeMore = openTellMeMore;
+
+function openTellMeMore(eventId, eventName) {
+  document.getElementById('modalEventId').value = eventId;
+  document.getElementById('modalEventName').textContent = eventName;
+  document.getElementById('tellMeMoreModal').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeTellMeMore() {
+  document.getElementById('tellMeMoreModal').classList.remove('show');
+  document.body.style.overflow = '';
+  document.getElementById('tellMeMoreForm').reset();
+  document.getElementById('modalFormMessage').style.display = 'none';
+}
+
+async function handleTellMeMoreSubmit(form) {
+  const formData = new FormData(form);
+  const data = Object.fromEntries(formData);
+  data.terms_accepted = data.terms_accepted === 'on';
+
+  const msgEl = document.getElementById('modalFormMessage');
+  const btn = form.querySelector('.form-submit');
+  btn.textContent = 'Submitting...';
+  btn.disabled = true;
+  msgEl.style.display = 'none';
+
+  try {
+    const response = await fetch('/api/event-interest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+
+    const result = await response.json();
+
+    if (result.status === 'success') {
+      msgEl.className = 'form-message success';
+      msgEl.textContent = "✓ You're on the list! We'll keep you updated on event timing, tickets, and more.";
+      form.reset();
+      setTimeout(() => {
+        closeTellMeMore();
+        btn.textContent = 'Join Mailing List';
+        btn.disabled = false;
+      }, 2000);
+    } else if (response.status === 409) {
+      msgEl.className = 'form-message success';
+      msgEl.textContent = "✓ You're already on the list for this event!";
+      setTimeout(() => {
+        closeTellMeMore();
+        btn.textContent = 'Join Mailing List';
+        btn.disabled = false;
+      }, 2000);
+    } else {
+      throw new Error(result.message || 'Failed to submit');
+    }
+  } catch (err) {
+    msgEl.className = 'form-message error';
+    msgEl.textContent = '✗ ' + err.message;
+    btn.textContent = 'Join Mailing List';
+    btn.disabled = false;
+  }
+  msgEl.style.display = 'block';
 }
 
 // ============================================
@@ -1946,6 +2125,56 @@ document.getElementById('eventFilter')?.addEventListener('change', () => renderE
 document.getElementById('eventSort')?.addEventListener('change', () => renderEvents(allEvents));
 
 // ============================================
+// SPONSORS
+// ============================================
+const TIER_ORDER = { platinum: 1, gold: 2, silver: 3, bronze: 4, partner: 5 };
+
+async function loadSponsors() {
+  const grid = document.getElementById('sponsorsGrid');
+  if (!grid) return;
+  const empty = document.getElementById('sponsorsEmpty');
+  try {
+    // RLS policy exposes only active sponsors within their active date window
+    const { data: sponsors, error } = await supabase
+      .from('sponsors')
+      .select('id, name, logo_url, website_url, tier, display_order')
+      .order('display_order', { ascending: true });
+
+    if (error) throw error;
+    const list = Array.isArray(sponsors) ? sponsors : [];
+
+    // Sort by tier priority, then display_order
+    list.sort((a, b) => {
+      const ta = TIER_ORDER[a.tier] || 5;
+      const tb = TIER_ORDER[b.tier] || 5;
+      if (ta !== tb) return ta - tb;
+      return (a.display_order || 0) - (b.display_order || 0);
+    });
+
+    if (!list.length) {
+      if (empty) empty.style.display = 'block';
+      grid.innerHTML = '';
+      return;
+    }
+    if (empty) empty.style.display = 'none';
+
+    grid.innerHTML = list.map(s => {
+      const tierClass = s.tier ? ` sponsor-${s.tier}` : '';
+      const content = s.logo_url
+        ? `<img src="${s.logo_url}" alt="${s.name || 'Sponsor'}" loading="lazy">`
+        : `<span>${s.name || 'Sponsor'}</span>`;
+      const inner = s.website_url
+        ? `<a href="${s.website_url}" target="_blank" rel="noopener" title="${s.name || ''}">${content}</a>`
+        : content;
+      return `<div class="sponsor-item${tierClass}${s.logo_url ? '' : ' no-logo'}">${inner}</div>`;
+    }).join('');
+  } catch (err) {
+    console.error('Sponsors load failed:', err);
+    if (empty) empty.style.display = 'block';
+  }
+}
+
+// ============================================
 // INITIALIZE
 // ============================================
 document.addEventListener('DOMContentLoaded', () => {
@@ -1953,9 +2182,21 @@ document.addEventListener('DOMContentLoaded', () => {
   loadEventsForDisplay();
   loadCandidatesAndFilters();
   loadCMSContent();
+  loadSponsors();
   initCountdownTimer();
   initMetricCounters();
   initScrollReveal();
+
+  // Tell Me More Modal
+  const modal = document.getElementById('tellMeMoreModal');
+  const closeBtn = document.getElementById('tellMeMoreClose');
+  const form = document.getElementById('tellMeMoreForm');
+  closeBtn?.addEventListener('click', closeTellMeMore);
+  modal?.addEventListener('click', (e) => { if (e.target === modal) closeTellMeMore(); });
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    await handleTellMeMoreSubmit(form);
+  });
 });
 </script>
 
@@ -2034,6 +2275,7 @@ async function loadCMSContent() {
 // Load CMS content on page load
 document.addEventListener('DOMContentLoaded', loadCMSContent);
 
+// SPONSORS LOADER
 // Set dynamic site name from settings
 async function setSiteName() {
   try {
@@ -2095,5 +2337,46 @@ setInterval(setSiteName, 5000);
   });
 })();
 </script>
+<div id="buildInfo" style="text-align:center;font-size:12px;color:var(--gold-light);margin-top:20px;">Build info pending. ← Update via CI.
+</div>
+<script src="/build-info-runtime.js"></script>
+
+<!-- TELL ME MORE MODAL -->
+<div class="modal" id="tellMeMoreModal">
+  <div class="modal-content">
+    <button class="modal-close" id="tellMeMoreClose" aria-label="Close">&times;</button>
+    <h3 data-cms-key="modalTitle">Tell Me More</h3>
+    <p class="modal-event-name" id="modalEventName"></p>
+    <p class="modal-intro" data-cms-key="modalIntro">Join our mailing list to receive updates on event timing, ticket releases, candidate announcements, and exclusive details for this event.</p>
+    <form class="modal-form" id="tellMeMoreForm">
+      <input type="hidden" name="event_id" id="modalEventId">
+      <div class="form-group">
+        <label data-cms-key="modalLabelEmail">Email Address <span style="color:var(--red)">*</span></label>
+        <input type="email" name="email" required placeholder="your@email.com" data-cms-key="modalPlaceholderEmail">
+      </div>
+      <div class="form-group">
+        <label data-cms-key="modalLabelPhone">Phone Number</label>
+        <input type="tel" name="phone" placeholder="+27 XX XXX XXXX" data-cms-key="modalPlaceholderPhone">
+      </div>
+      <div class="form-group">
+        <label data-cms-key="modalLabelFavorite">Favorite Candidate (Optional)</label>
+        <select name="favorite_candidate" id="modalFavoriteCandidate">
+          <option value="" data-cms-key="modalOptionSelect">Select a candidate or leave blank</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label data-cms-key="modalLabelMessage">Leave us a message (Optional)</label>
+        <textarea name="message" id="modalMessage" rows="4" placeholder="Tell us why you're interested in this event..."></textarea>
+      </div>
+      <div class="form-group checkbox-group">
+        <input type="checkbox" name="terms_accepted" required id="modalTerms">
+        <label for="modalTerms" data-cms-key="modalTextTerms">I agree to the <a href="/terms.html" target="_blank">Terms & Conditions</a> and <a href="/privacy.html" target="_blank">Privacy Policy</a> and consent to receive event updates and communications.</label>
+      </div>
+      <button type="submit" class="form-submit" data-cms-key="modalBtnSubmit">Join Mailing List</button>
+      <div class="form-message" id="modalFormMessage"></div>
+    </form>
+  </div>
+</div>
+
 </body>
 </html>

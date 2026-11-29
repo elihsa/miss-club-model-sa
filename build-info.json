@@ -1,11 +1,11 @@
 {
-  "build": "v1.0.0 #90",
-  "buildNumber": 90,
+  "build": "v1.0.0 #104",
+  "buildNumber": 104,
   "version": "1.0.0",
-  "commit": "777a333",
-  "branch": "fix/events-nav-admin-columns",
-  "commitDate": "2026-11-21T03:09:16+02:00",
-  "buildTime": "2026-11-23T09:46:56.113Z",
-  "buildTimeLocal": "23 Nov 2026, 11:46:56",
+  "commit": "b6d7ab2",
+  "branch": "master",
+  "commitDate": "2026-11-23T12:44:23+02:00",
+  "buildTime": "2026-11-29T20:47:04.449Z",
+  "buildTimeLocal": "29 Nov 2026, 22:47:04",
   "generatedBy": "scripts/build-info.js"
 }

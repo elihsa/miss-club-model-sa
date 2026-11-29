@@ -120,7 +120,8 @@ async function updateStatus(req, res, table, id, newStatus) {
       'event_organizers': ['pending', 'approved', 'declined', 'deleted'],
       'interested_parties': ['pending', 'approved', 'declined', 'confirmed', 'cancelled', 'deleted'],
       'event_interest_subscriptions': ['active', 'unsubscribed'],
-      'events': ['pending', 'launched']
+      'events': ['pending', 'launched'],
+      'sponsors': ['active', 'inactive']
     };
 
     if (!allowedStatuses[table] || !allowedStatuses[table].includes(newStatus)) {

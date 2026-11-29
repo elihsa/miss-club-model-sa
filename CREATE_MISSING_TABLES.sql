@@ -85,3 +85,50 @@ CREATE POLICY "Allow authenticated delete events" ON events
 UPDATE storage.buckets 
 SET allowed_mime_types = ARRAY['video/mp4', 'video/webm', 'video/quicktime', 'image/jpeg', 'image/png', 'image/webp']
 WHERE id = 'videos';
+
+-- 5. Create sponsors table
+CREATE TABLE IF NOT EXISTS sponsors (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  name TEXT NOT NULL,
+  logo_url TEXT,
+  website_url TEXT,
+  tier TEXT DEFAULT 'partner' CHECK (tier IN ('platinum', 'gold', 'silver', 'bronze', 'partner')),
+  description TEXT,
+  contact_email TEXT,
+  contact_phone TEXT,
+  is_active BOOLEAN DEFAULT TRUE,
+  display_order INT DEFAULT 0,
+  start_date DATE,
+  end_date DATE,
+  notes TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE sponsors ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow authenticated read sponsors" ON sponsors;
+CREATE POLICY "Allow authenticated read sponsors" ON sponsors
+  FOR SELECT TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Allow authenticated insert sponsors" ON sponsors;
+CREATE POLICY "Allow authenticated insert sponsors" ON sponsors
+  FOR INSERT TO authenticated WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow authenticated update sponsors" ON sponsors;
+CREATE POLICY "Allow authenticated update sponsors" ON sponsors
+  FOR UPDATE TO authenticated USING (true);
+
+DROP POLICY IF EXISTS "Allow authenticated delete sponsors" ON sponsors;
+CREATE POLICY "Allow authenticated delete sponsors" ON sponsors
+  FOR DELETE TO authenticated USING (true);
+
+-- Public read for active sponsors (for frontend display)
+DROP POLICY IF EXISTS "Allow anon read active sponsors" ON sponsors;
+CREATE POLICY "Allow anon read active sponsors" ON sponsors
+  FOR SELECT TO anon USING (is_active = true AND (start_date IS NULL OR start_date <= CURRENT_DATE) AND (end_date IS NULL OR end_date >= CURRENT_DATE));
+
+-- Storage bucket for sponsor logos (run in Supabase Storage UI)
+-- INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+-- VALUES ('sponsors', 'sponsors', true, 5242880, ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml'])
+-- ON CONFLICT (id) DO NOTHING;
