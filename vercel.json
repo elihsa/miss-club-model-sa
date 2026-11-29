@@ -18,7 +18,9 @@
     }
   ],
   "rewrites": [
+    { "source": "/api/contact", "destination": "/api/submit?form=contact" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/design-system", "destination": "/design-system-builder.html" }
   ]
 }
+
