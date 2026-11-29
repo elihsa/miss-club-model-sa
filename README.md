@@ -764,7 +764,7 @@ Configuration settings (stored as JSON in `value` column).
 
 | Column | Type | Description |
 |--------|------|-------------|
-| key | TEXT | Settings key (e.g., "email_settings") |
+| key | TEXT | Settings key (e.g., "email_settings", "design_tokens") |
 | value | JSONB | Settings object |
 | description | TEXT | Description |
 | updated_at | TIMESTAMP | Last update timestamp |

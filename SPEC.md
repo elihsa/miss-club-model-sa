@@ -178,7 +178,7 @@ Key-value settings (JSONB values).
 
 | Column | Type | Notes |
 |---|---|---|
-| `key` | `text` (PK) | e.g. `email_settings` |
+| `key` | `text` (PK) | e.g. `email_settings`, `design_tokens` |
 | `value` | `jsonb` | Settings object |
 | `description` | `text` | |
 | `updated_at` | `timestamptz` | |
@@ -256,7 +256,7 @@ All under `/api/` (Vercel serverless functions).
 | `/api/events` | `GET`, `POST`, `PUT`, `DELETE` | Service key | Event CRUD. `?admin=true` includes `pending` events |
 | `/api/events_create` | `POST` | Service key | Alternative event creation endpoint |
 | `/api/admin` | `POST` | Service key | Admin operations (`updateStatus`, `updateRecord`, `deleteRecord`, `sendBulkEmail`, `getEventFilter`) |
-| `/api/settings` | `GET` (public), `POST`/`PUT` (admin session) | Service key | Get/update site settings (email config, signatures, site name) |
+| `/api/settings` | `GET` (public), `POST`/`PUT` (admin session) | Service key | Get/update site settings (email config, signatures, site name) and design tokens (`?key=design_tokens`) |
 | `/api/cms` | `GET` | Public | Fetch CMS content from published Google Sheet CSV |
 | `/api/event-interest` | `GET`, `POST` | Service key | Event interest subscription management |
 | `/api/candidates` | `GET` (public) | Service key | List candidates: public display fields only (no applicant PII); full records via the signed-in admin dashboard |
@@ -349,6 +349,26 @@ The **User Management** tab allows the main admin to create and remove staff acc
 | `--green` | `#27ae60` | Success, approved badge |
 | `--blue` | `#3498db` | Info badges |
 | `--warning` | `#f39c12` | Warning, pending badge |
+
+### Editable Design Tokens (Site Builder)
+The Site Builder (`/design-system`, admin nav "Site Builder") edits a superset of the design tokens and can **publish them live**. Saving posts the builder's `state` object to `POST /api/settings` with `{ key: 'design_tokens', value: { ...tokens } }` (admin session token required). Every public page loads `assets/design-tokens.js`, which fetches `/api/settings?key=design_tokens` and applies the mapped tokens to `:root` via inline CSS custom properties — overriding the hardcoded defaults **without a redeploy**.
+
+The loader maps builder keys → live variables:
+| Builder key | Live variable | Builder key | Live variable |
+|---|---|---|---|
+| `colorGold` | `--gold` | `colorGoldLight` | `--gold-light` |
+| `colorGoldDark` | `--gold-dark` | `colorBlack` | `--black` |
+| `colorDark` | `--dark` | `colorDarker` | `--darker` |
+| `colorCream` | `--cream` | `colorCardBg` | `--card-bg` |
+| `colorBorder` | `--border` | `fontHeading` | `--font-heading` |
+| `fontBody` | `--font-body` | `fontButton` | `--font-button` |
+| `containerMax` | `--container-max` | `sectionPy` | `--section-py` |
+| `sectionPx` | `--section-px` | `radiusBtn` | `--radius-btn` |
+| `radiusCard` | `--radius-card` | `transitionNormal` | `--transition-normal` |
+| `shadowMd` | `--shadow-md` | `shadowGold` | `--shadow-gold` |
+| `animFadeIn` | `--anim-fade-in` | `animSlideUp` | `--anim-slide-up` |
+
+Tokens not mapped by the loader fall back to the page's hardcoded defaults. The `design_tokens` row is seeded by `CREATE_DESIGN_TOKENS.sql` (idempotent, run once in the Supabase SQL Editor).
 
 ### Fonts (Google Fonts CDN)
 | Family | Weights | Usage |

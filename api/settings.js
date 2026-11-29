@@ -38,31 +38,47 @@ async function handler(req, res) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
+// Default design tokens mirror the values hardcoded in each page's <style>
+// block. The Site Builder edits a superset of these; the frontend loader maps
+// the builder's keys onto the live page CSS variables.
+const DEFAULT_DESIGN_TOKENS = {
+  colorGold: '#c9a84c', colorGoldLight: '#f0d878', colorGoldDark: '#8b6914',
+  colorBlack: '#0a0a0a', colorDark: '#1a1a1a', colorDarker: '#121212',
+  colorCream: '#f5f0e8', colorTextMuted: '#999999',
+  fontHeading: '\'Playfair Display\', serif', fontBody: '\'Inter\', sans-serif', fontButton: '\'Playfair Display\', serif',
+  sectionPy: '100px', sectionPx: '40px', containerMax: '1400px',
+  radiusBtn: '8px', radiusCard: '16px',
+  shadowMd: '0 8px 24px rgba(0,0,0,0.3)', shadowGold: '0 8px 30px rgba(201,168,76,0.3)',
+  transitionNormal: '300ms ease', animFadeIn: '300ms', animSlideUp: '400ms'
+};
+
 async function getSettings(req, res) {
   try {
+    // ?key=design_tokens returns the visual tokens; default is email_settings.
+    const key = req.query.key === 'design_tokens' ? 'design_tokens' : 'email_settings';
+    const isTokens = key === 'design_tokens';
+
     const { data, error } = await supabase
       .from('site_settings')
       .select('key, value, description')
-      .eq('key', 'email_settings')
+      .eq('key', key)
       .single();
 
     if (error) {
       // Return defaults if not found
-      return res.status(200).json({
-        status: 'success',
-        data: {
-          candidate_application_email: 'elihsa@gmail.com',
-          venue_partner_email: 'elihsa@gmail.com',
-          event_registration_email: 'elihsa@gmail.com',
-          contact_email: 'elihsa@gmail.com',
-          send_all_to_same: false,
-          global_email: 'elihsa@gmail.com',
-          candidate_signature: '',
-          venue_signature: '',
-          event_signature: '',
-          site_name: 'Miss Club Model SA'
-        }
-      });
+      const defaults = isTokens ? DEFAULT_DESIGN_TOKENS : {
+        candidate_application_email: 'elihsa@gmail.com',
+        venue_partner_email: 'elihsa@gmail.com',
+        event_registration_email: 'elihsa@gmail.com',
+        contact_email: 'elihsa@gmail.com',
+        send_all_to_same: false,
+        global_email: 'elihsa@gmail.com',
+        candidate_signature: '',
+        venue_signature: '',
+        event_signature: '',
+        site_name: 'Miss Club Model SA'
+      };
+      return res.status(200).json({ status: 'success', data: defaults });
     }
 
     // Parse the value to ensure it has the right structure
@@ -70,33 +86,37 @@ async function getSettings(req, res) {
 
     return res.status(200).json({
       status: 'success',
-      data: {
-        ...parsedValue,
-        site_name: parsedValue.site_name || 'Miss Club Model SA'
-      }
+      data: isTokens ? parsedValue : { ...parsedValue, site_name: parsedValue.site_name || 'Miss Club Model SA' }
     });
   } catch (error) {
     console.error('Error fetching settings:', error);
-    return res.status(200).json({
-      status: 'success',
-      data: {
-        candidate_application_email: 'elihsa@gmail.com',
-        venue_partner_email: 'elihsa@gmail.com',
-        event_registration_email: 'elihsa@gmail.com',
-        send_all_to_same: false,
-        global_email: 'elihsa@gmail.com',
-        candidate_signature: '',
-        venue_signature: '',
-        event_signature: '',
-        site_name: 'Miss Club Model SA'
-      }
-    });
+    return res.status(200).json({ status: 'success', data: {} });
   }
 }
 
 async function updateSettings(req, res) {
   try {
-    const body = req.body;
+    const body = req.body || {};
+    const key = body.key === 'design_tokens' ? 'design_tokens' : 'email_settings';
+
+    if (key === 'design_tokens') {
+      // Design tokens: a plain object of CSS custom-property values.
+      if (typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
+        return res.status(400).json({ error: 'value must be a JSON object of design tokens' });
+      }
+      const { data, error } = await supabase
+        .from('site_settings')
+        .upsert([{
+          key: 'design_tokens',
+          value: body.value,
+          description: 'Visual design tokens edited via the Site Builder'
+        }], { onConflict: 'key' })
+        .select()
+        .single();
+
+      if (error) throw error;
+      return res.status(200).json({ status: 'success', data: data.value });
+    }
 
     // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

@@ -1399,6 +1399,12 @@
         <h2 class="panel-section-title">Export & Apply</h2>
 
         <div class="export-section">
+          <h3 class="export-title">Save to Live Site</h3>
+          <button class="export-btn" id="btnSaveLive" style="background:var(--color-gold,#c9a84c);color:#0a0a0a;">Save & Publish to Site</button>
+          <p id="saveStatus" style="font-size:12px;color:var(--color-text-muted,#999);margin-top:8px;">Saves the current design so every page uses it immediately.</p>
+        </div>
+
+        <div class="export-section">
           <h3 class="export-title">Generate CSS Custom Properties</h3>
           <button class="export-btn" id="btnGenerateCSS">Generate CSS Variables</button>
           <button class="export-btn secondary" id="btnCopyCSS">Copy to Clipboard</button>
@@ -2106,6 +2112,65 @@ document.getElementById('btnApplyLive').addEventListener('click', () => {
   applyToRoot();
   updatePreview();
   alert('Applied to live preview! Check the preview card below.');
+});
+
+// ============================================
+// SAVE TO LIVE SITE
+// ============================================
+const SUPABASE_URL = 'https://ekvwgxnryasrvltyukvj.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_ePDDXlwk-BhljlqNhink-w_ZEzsJ6ZR';
+const saveStatus = document.getElementById('saveStatus');
+
+function setSaveStatus(msg, isError) {
+  if (saveStatus) {
+    saveStatus.textContent = msg;
+    saveStatus.style.color = isError ? '#e74c3c' : 'var(--color-text-muted,#999)';
+  }
+}
+
+document.getElementById('btnSaveLive').addEventListener('click', async () => {
+  const btn = document.getElementById('btnSaveLive');
+  const prev = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  setSaveStatus('Saving design…');
+
+  try {
+    // Grab the shared admin session (the builder is opened from /admin, which
+    // stores the Supabase session in localStorage on the same origin).
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data: { session } } = await supabase.auth.getSession();
+
+    if (!session || !session.access_token) {
+      setSaveStatus('Not signed in as admin. Open /admin.html, log in, then come back here to publish.', true);
+      btn.disabled = false;
+      btn.textContent = prev;
+      return;
+    }
+
+    const payload = { key: 'design_tokens', value: JSON.parse(JSON.stringify(state)) };
+    const res = await fetch('/api/settings', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + session.access_token
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || ('HTTP ' + res.status));
+    }
+
+    setSaveStatus('Saved & published! The live site now uses this design.');
+  } catch (e) {
+    setSaveStatus('Save failed: ' + (e && e.message ? e.message : String(e)), true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prev;
+  }
 });
 
 // ============================================
