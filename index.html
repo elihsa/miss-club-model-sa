@@ -2292,9 +2292,8 @@ async function setSiteName() {
       const logo = document.querySelector('.logo-text');
       if (logo) logo.textContent = siteName;
       
-      // Update nav admin button
-      const adminBtn = document.querySelector('.nav-admin-btn');
-      if (adminBtn) adminBtn.textContent = `Admin - ${siteName}`;
+      // Note: the nav admin button keeps its static "Admin" text (or the
+      // data-cms-key="navAdmin" sheet label) — it must NOT append the site name.
       
       // Store for later use
       window.siteName = siteName;
