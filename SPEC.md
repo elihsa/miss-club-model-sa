@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0
 **Build:** v1.0.0 #90
-**Last Updated:** 2026-11-25T15:03:00+02:00 (SAST), shared navigation change (build number and time are stamped by `node scripts/build-info.js` at deploy)
+**Last Updated:** 2026-11-29T23:31:00+02:00 (SAST), Sponsors menu link + build footer repair (build number and time are stamped by `node scripts/build-info.js` at deploy)
 **Commit:** branch fix/events-nav-admin-columns (hash in build-info.json at build time)
 **Branch:** master
 **Repository:** https://github.com/elihsa/miss-club-model-sa
@@ -11,6 +11,8 @@
 ---
 
 ## Change log (latest first)
+
+- **2026-11-29 23:31 SAST, Sponsors top-menu link, sponsors data layer live, build footer repaired.** The top menu on all three public pages now ends with **Sponsors** after Contact, matching the home page section order (`#sponsors` on `index.html`, `/#sponsors` from `events.html` and `contact.html`; CMS key `navSponsors`). The hamburger collapse breakpoint moved from 1100px to 1200px so the nine links plus Admin do not wrap on tablets. Ran `CREATE_MISSING_TABLES.sql` on the live Supabase project: created the `sponsors`, `interested_parties`, `event_organizers` and `events` tables with their RLS policies, and added `image/webp` to the `videos` bucket allowlist. Created the public `sponsors` storage bucket (5 MB, jpeg/png/webp/svg) and its two `storage.objects` policies (see Section 5). Verified end to end on the live site: a sponsor added in Admin > Sponsors appeared in the home page "Our Sponsors" section with its logo served from the bucket. Build footer fix: removed a leftover duplicate `#buildInfo` div ("Build info pending") and its reference to the root `/build-info-runtime.js`, which fetched the non-existent `/api/build-info` and overwrote the footer with "Build info unavailable". The single footer line is filled by `scripts/build-info-runtime.js` reading the static `build-info.json`. The root `/build-info-runtime.js` is now unreferenced and is a deletion candidate.
 
 - **2026-11-29 16:55 SAST, rotate the leaked Supabase service key.** The legacy `service_role` key was committed to this repo on 20 Nov (GitGuardian alert) and stayed valid in git history. The site's serverless functions now use a new Supabase secret key (`sb_secret_…`, name `missclub_vercel_server` in the Supabase project's API keys) instead of the legacy JWT. `SUPABASE_SERVICE_KEY` was updated in Vercel for Production (edited in place) and Development (deleted and re-added as a Secret-type variable). After this deploy is verified live, the legacy `service_role` key is deleted in Supabase, which revokes the leaked copy. No code, behaviour or data changed; `SUPABASE_URL` and `SUPABASE_ANON_KEY` are untouched, and the admin dashboard still signs in with the anon key plus Supabase Auth. No other project uses this key (checked every repo for the project ref and the key itself).
 
@@ -235,6 +237,8 @@ Site sponsors, managed from the Admin dashboard "Sponsors" tab.
 | `applications` | Candidate submission files | Yes | — | `image/*`, `video/*` |
 | `sponsors` | Sponsor logos | Yes | 5 MB | `image/jpeg`, `image/png`, `image/webp`, `image/svg+xml` |
 
+**Storage RLS policies (`storage.objects`):** the `sponsors` bucket carries `Allow authenticated manage sponsor logos` (ALL for the `authenticated` role, scoped to `bucket_id = 'sponsors'`, so signed-in admins can upload/replace/delete logos) and `Allow public read sponsor logos` (SELECT for `anon`, scoped the same way). Because the bucket is public, logo files are served on their public URLs without auth; the homepage only needs the `sponsors` table read (Section 4) plus these object reads.
+
 ---
 
 ## 6. API Endpoints
@@ -455,7 +459,7 @@ Signatures are stored in `site_settings` table (`email_settings` key) as JSON wi
 **Generator:** `scripts/build-info.js`
 - Runs on every Vercel build (see `vercel.json` `buildCommand`)
 - Outputs `build-info.json` with build number (commit count), version, commit hash, branch, build time
-- Read by `scripts/build-info-runtime.js` on every page load
+- Read by `scripts/build-info-runtime.js` on every page load (fetches the static `build-info.json`; there is deliberately no `/api/build-info` endpoint, since another serverless function would exceed the Hobby 12-function limit)
 - Renders at bottom of every page: `Built v1.0.0 #90 · 23 Nov 2026, 11:46:56 (SAST) · commit 777a333`
 
 **To regenerate locally:** `node scripts/build-info.js`
