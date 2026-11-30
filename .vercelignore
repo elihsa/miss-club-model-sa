@@ -19,6 +19,30 @@ coverage/
 .github/
 workspace/
 
+# Docs, dumps and dev/test tooling at the repo root.
+# These are kept in GitHub (the backup) but must NOT be publicly served:
+# the SQL files expose the full DB schema, AUDIT_REPORT.md lists security
+# findings, README.md shows a partial Resend key prefix, and
+# test-events-ui.js hardcodes an admin test password.
+*.md
+*.sql
+*.csv
+*.txt
+*.gs
+admin-stub-test.js
+create_missing_tables.js
+final-visual.js
+local-ui-test.js
+race-test.js
+setup_supabase.js
+stub-module.js
+test-events-ui.js
+run-appcheck.sh
+skills-lock.json
+jest.config.js
+playwright.config.js
+eslint.config.js
+
 # Repeated from .gitignore (required - see note above)
 .vercel/
 .env*

@@ -506,6 +506,8 @@ Signatures are stored in `site_settings` table (`email_settings` key) as JSON wi
 
 Site media is NOT part of the build problem: the repo holds only ~3 MB of site images (`logo.png`, `assets/photos/`), and user-uploaded media (event posters, application photos/videos) is already stored in Supabase Storage buckets (`events`, `applications`, `videos`), served from Supabase URLs, not bundled in deployments.
 
+**Update, 30 Nov 2026 (second pass).** `.vercelignore` also excludes root-level docs, dumps and dev/test tooling (`*.md`, `*.sql`, `*.csv`, `*.txt`, `*.gs`, utility/test scripts, JS configs) because Vercel serves every uploaded root file publicly: the SQL files exposed the full DB schema, `AUDIT_REPORT.md` listed security findings, `README.md` showed a partial Resend key prefix, and `test-events-ui.js` hardcoded an admin test password. All of these remain in GitHub (the backup); they just are not deployed or served. Same pass: the test sponsor row "Acme Test Sponsor" (logo_url pointed at a non-existent Storage object, showing a broken image on the homepage sponsors strip) was deleted from the `sponsors` table; with no active sponsors the strip shows the "Sponsor logos will appear here soon." placeholder.
+
 ---
 
 *END OF SPECIFICATION DOCUMENT*
