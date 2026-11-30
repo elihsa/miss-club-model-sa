@@ -1,0 +1,28 @@
+# Vercel CLI upload exclusions.
+# When this file exists the Vercel CLI uses it INSTEAD of .gitignore,
+# so it must also repeat the .gitignore entries below.
+#
+# Why: CLI deploys (e.g. `npx vercel --prod`) were uploading local
+# Playwright test artifacts (playwright-report/*.webm videos), which made
+# every deployment multiple GB and exhausted the 10 GB Deployment Storage
+# free tier. Everything below is dev/test tooling, not site content.
+
+# Test artifacts (the multi-GB offenders)
+tests/
+test-results/
+playwright-report/
+coverage/
+
+# Agent/QA tooling
+.agents/
+.appcheck/
+.github/
+workspace/
+
+# Repeated from .gitignore (required - see note above)
+.vercel/
+.env*
+node_modules/
+*.log
+.DS_Store
+.last-build-info.json

@@ -496,6 +496,18 @@ Signatures are stored in `site_settings` table (`email_settings` key) as JSON wi
 
 ---
 
+## 14. Deployment Upload Hygiene (`.vercelignore`)
+
+**Added 30 Nov 2026.** Root cause of the Vercel Deployment Storage overflow (100% of the 10 GB free tier on 30 Nov 2026): CLI deploys (`npx vercel --prod`, e.g. by the Hermes QA agent) uploaded the local working directory's Playwright test artifacts - hundreds of `.webm` test videos under `playwright-report/` plus `test-results/` - making every deployment multiple GB. These paths are gitignored, so GitHub (the backup) was never affected; only Vercel CLI uploads included them.
+
+**Fix:** `.vercelignore` now excludes `tests/`, `test-results/`, `playwright-report/`, `coverage/`, `.agents/`, `.appcheck/`, `.github/`, `workspace/` and repeats the `.gitignore` entries (the CLI uses `.vercelignore` instead of `.gitignore` when present, so `node_modules/`, `.env*` etc. must be repeated there). A clean deployment is tens of MB, not GB.
+
+**Rule:** never delete `.vercelignore`; any new local test/build artifact directory must be added to it.
+
+Site media is NOT part of the build problem: the repo holds only ~3 MB of site images (`logo.png`, `assets/photos/`), and user-uploaded media (event posters, application photos/videos) is already stored in Supabase Storage buckets (`events`, `applications`, `videos`), served from Supabase URLs, not bundled in deployments.
+
+---
+
 *END OF SPECIFICATION DOCUMENT*
 *Updated with every major change. See `README.md` for functional user guide.*
 
