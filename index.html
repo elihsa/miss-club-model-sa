@@ -2153,8 +2153,12 @@ async function loadSponsors() {
     });
 
     if (!list.length) {
-      if (empty) empty.style.display = 'block';
+      // innerHTML='' detaches the placeholder too, so re-append it after clearing
       grid.innerHTML = '';
+      if (empty) {
+        empty.style.display = 'block';
+        grid.appendChild(empty);
+      }
       return;
     }
     if (empty) empty.style.display = 'none';
