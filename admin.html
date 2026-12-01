@@ -273,6 +273,15 @@
 
   /* Columns modal and misc theming */
   .column-modal .column-item { background: #000; }
+  .column-list, .modal-content { scrollbar-width: thin; scrollbar-color: var(--gold-dark) #000; color-scheme: dark; }
+  .column-list::-webkit-scrollbar, .modal-content::-webkit-scrollbar { width: 8px; }
+  .column-list::-webkit-scrollbar-track, .modal-content::-webkit-scrollbar-track { background: #000; }
+  .column-list::-webkit-scrollbar-thumb, .modal-content::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 4px; }
+  .column-item input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; flex: none; background: #000; border: 1.5px solid var(--gold); border-radius: 4px; display: grid; place-content: center; cursor: pointer; }
+  .column-item input[type=checkbox]::after { content: ''; width: 9px; height: 5px; border-left: 2px solid #000; border-bottom: 2px solid #000; transform: rotate(-45deg) translate(1px,-1px); opacity: 0; }
+  .column-item input[type=checkbox]:checked { background: var(--gold); }
+  .column-item input[type=checkbox]:checked::after { opacity: 1; }
+  .column-item input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
   .column-modal .column-item label { color: var(--cream); }
   .column-modal .modal-actions { display: flex; justify-content: flex-end; margin-top: 20px; }
   .role-select { min-width: 120px; background: var(--black); color: var(--cream); border: 1px solid var(--gold-dark); border-radius: 6px; padding: 6px 8px; }
@@ -282,7 +291,9 @@
 
   /* RESPONSIVE */
   @media (max-width: 768px) {
-    .sub-tab-btn { font-size: 0.85rem; padding: 8px 10px; letter-spacing: 0; white-space: nowrap; }
+    .sub-tab-btn { font-size: 0.78rem; padding: 8px 6px; letter-spacing: 0; white-space: nowrap; flex: 0 1 auto; }
+    #eventSubTabs { display: flex; flex-wrap: wrap; gap: 2px 4px; }
+    #eventSubTabs[style*="display: none"], #eventSubTabs[style*="display:none"] { display: none; }
     nav { padding: 10px 14px; flex-wrap: wrap; gap: 6px; position: sticky; top: 0; }
     nav .logo-text { font-size: 0.95rem; letter-spacing: 1px; white-space: nowrap; }
     .nav-actions { gap: 6px; flex-wrap: wrap; }
@@ -1334,7 +1345,8 @@ async function loadData() {
 
 async function loadEmailSettings() {
   try {
-    const response = await fetch('/api/settings');
+    const token = await getAccessToken();
+    const response = await fetch('/api/settings', { headers: token ? { 'Authorization': `Bearer ${token}` } : {} });
     const result = await response.json();
 
     if (result.status === 'success' && result.data) {
@@ -2521,10 +2533,15 @@ sponsorCreationForm.addEventListener('submit', async (e) => {
   }
 
   try {
-    const { data: inserted, error } = await supabase
-      .from('sponsors')
-      .insert(data);
-    if (error) throw error;
+    const token = await getAccessToken();
+    if (!token) throw new Error('Your admin session has expired. Please sign in again.');
+    const addRes = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ action: 'createRecord', table: 'sponsors', data })
+    });
+    const addJson = await addRes.json().catch(() => ({}));
+    if (!addRes.ok) throw new Error(addJson.error || 'Could not add sponsor');
     sponsorModal.classList.remove('show');
     loadData();
   } catch (err) {
