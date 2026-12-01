@@ -3,7 +3,8 @@
    Loaded after fx.css. To switch it off, remove the "MC-POLISH" link lines. */
 
 :root { --black: #000; --darker: #000; --dark: #070707; --font-button: 'Playfair Display', serif; }
-html, body { background: #000 !important; }
+html { background: #000 !important; }
+body { background: transparent !important; }
 
 /* Gold flares only (no rose / green tint), layered for a richer glow */
 body::before {
@@ -29,8 +30,8 @@ nav {
   nav { padding-left: 20px !important; padding-right: 20px !important; }
   nav ul { background: #000 !important; }
 }
-/* Vertical side logo only where it fits beside the centred content */
-@media (max-width: 1699px) { .vertical-logo { display: none !important; } }
+/* Vertical side logo: back at normal desktop widths, slimmer so content stays centred */
+
 
 /* One button size everywhere (Register / Apply / Tell Me More / outline) */
 .btn, .btn-secondary, .btn-outline {
@@ -62,3 +63,37 @@ footer, footer p, footer a { font-size: .9rem; }
   height: 48px; min-height: 48px; padding: 0 14px !important; white-space: nowrap; align-self: stretch !important;
   font-size: .95rem !important; width: 100%;
 }
+
+/* ---- Round 2 (Eli, 1:24pm) ---- */
+.vertical-logo { display: flex !important; left: 14px !important; z-index: 800 !important; }
+.vertical-logo .vl-text { font-size: 1.5rem !important; letter-spacing: 6px !important; }
+.vertical-logo .vl-line { height: 48px !important; }
+@media (max-width: 1023px) { .vertical-logo { display: none !important; } }
+
+/* Richer gold flares: layered, slow drift, warm amber into pale gold */
+body::before {
+  background:
+    radial-gradient(46vw 70vh at -4% 30%, rgba(222,176,62,.42), transparent 68%),
+    radial-gradient(40vw 62vh at 104% 68%, rgba(236,190,84,.36), transparent 68%),
+    radial-gradient(30vw 36vh at 90% 4%, rgba(250,222,140,.22), transparent 70%),
+    radial-gradient(36vw 34vh at 10% 98%, rgba(196,140,36,.28), transparent 70%),
+    radial-gradient(60vw 20vh at 50% 50%, rgba(214,170,60,.07), transparent 70%) !important;
+  filter: blur(8px);
+}
+
+/* Hero: no busy photo, black with a soft gold glow behind the logo */
+.hero, .hero[style] {
+  background: radial-gradient(60vw 50vh at 50% 38%, rgba(214,170,60,.20), transparent 70%), #000 !important;
+  background-attachment: scroll !important;
+}
+.hero::before { background: none !important; }
+
+/* The thin gold gradient separator (as between Events and Spotlight) above every section */
+section:not(.hero) { position: relative; }
+section:not(.hero):not(.spotlight-section)::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-dark), transparent);
+}
+
+/* Venue Partner: the framed second text block is removed */
+.venue-intro { display: none !important; }
