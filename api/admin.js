@@ -87,6 +87,9 @@ async function handler(req, res) {
       if (action === 'updateStatus') {
         return updateStatus(req, res, table, id, status);
       }
+      if (action === 'createRecord') {
+        return createRecord(req, res, table, data);
+      }
       if (action === 'updateRecord') {
         return updateRecord(req, res, table, id, data);
       }
@@ -178,6 +181,43 @@ async function updateStatus(req, res, table, id, newStatus) {
   }
 }
 
+// Accept 'sponsor.co.za' or 'https://sponsor.co.za'; return a clean http(s) URL, '' when empty, or null when invalid.
+function cleanWebsiteUrl(v) {
+  v = String(v || '').trim();
+  if (!v) return '';
+  if (!/^https?:\/\//i.test(v)) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(v)) return null; // javascript:, data:, ftp: and similar
+    v = 'https://' + v;
+  }
+  try {
+    const u = new URL(v);
+    if (!/^https?:$/.test(u.protocol)) return null;
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return null;
+    return u.href;
+  } catch (e) { return null; }
+}
+
+async function createRecord(req, res, table, data) {
+  try {
+    if (table !== 'sponsors' || !data || typeof data !== 'object') {
+      return res.status(400).json({ error: 'Unsupported table for create' });
+    }
+    const row = { ...data };
+    delete row.id; delete row.created_at; delete row.updated_at;
+    if (row.website_url) {
+      const clean = cleanWebsiteUrl(row.website_url);
+      if (!clean) return res.status(400).json({ error: 'Please enter a valid website address, for example https://sponsor.co.za' });
+      row.website_url = clean;
+    }
+    const { data: inserted, error } = await supabase.from('sponsors').insert(row).select().single();
+    if (error) return res.status(400).json({ error: error.message });
+    return res.status(200).json({ status: 'success', data: inserted });
+  } catch (err) {
+    console.error('createRecord error:', err);
+    return res.status(500).json({ error: 'Could not add record' });
+  }
+}
+
 async function updateRecord(req, res, table, id, data) {
   try {
     if (!table || !id || !data) {
@@ -186,6 +226,11 @@ async function updateRecord(req, res, table, id, data) {
 
     // Remove fields that shouldn't be updated
     const { created_at, updated_at, ...updateData } = data;
+    if (table === 'sponsors' && updateData.website_url) {
+      const clean = cleanWebsiteUrl(updateData.website_url);
+      if (!clean) return res.status(400).json({ error: 'Please enter a valid website address, for example https://sponsor.co.za' });
+      updateData.website_url = clean;
+    }
     // eslint-disable-next-line no-unused-vars
     const __unused = [created_at, updated_at];
 

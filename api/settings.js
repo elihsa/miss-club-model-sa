@@ -16,7 +16,7 @@ const { isAdminRequest } = require('../lib/requireAdmin');
 
 // Settings change the site's email routing and name, so writes are
 // admin-only: a valid Supabase session token for a known admin email.
-// GET stays public (site configuration only, no applicant data).
+// GET returns only the site name and design tokens unless the caller is an admin.
 async function handler(req, res) {
   setCors(req, res);
 
@@ -57,6 +57,9 @@ async function getSettings(req, res) {
     // ?key=design_tokens returns the visual tokens; default is email_settings.
     const key = req.query.key === 'design_tokens' ? 'design_tokens' : 'email_settings';
     const isTokens = key === 'design_tokens';
+    // Email routing and signatures are admin-only. Signed-out callers get
+    // the site name and design tokens, which the public pages need.
+    const admin = !isTokens && await isAdminRequest(req);
 
     const { data, error } = await supabase
       .from('site_settings')
@@ -66,7 +69,7 @@ async function getSettings(req, res) {
 
     if (error) {
       // Return defaults if not found
-      const defaults = isTokens ? DEFAULT_DESIGN_TOKENS : {
+      const defaults = isTokens ? DEFAULT_DESIGN_TOKENS : !admin ? { site_name: 'Miss Club Model SA' } : {
         candidate_application_email: 'elihsa@gmail.com',
         venue_partner_email: 'elihsa@gmail.com',
         event_registration_email: 'elihsa@gmail.com',
@@ -84,10 +87,9 @@ async function getSettings(req, res) {
     // Parse the value to ensure it has the right structure
     const parsedValue = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
 
-    return res.status(200).json({
-      status: 'success',
-      data: isTokens ? parsedValue : { ...parsedValue, site_name: parsedValue.site_name || 'Miss Club Model SA' }
-    });
+    if (isTokens) return res.status(200).json({ status: 'success', data: parsedValue });
+    const full = { ...parsedValue, site_name: parsedValue.site_name || 'Miss Club Model SA' };
+    return res.status(200).json({ status: 'success', data: admin ? full : { site_name: full.site_name } });
   } catch (error) {
     console.error('Error fetching settings:', error);
     return res.status(200).json({ status: 'success', data: {} });
