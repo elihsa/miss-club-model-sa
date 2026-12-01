@@ -909,20 +909,20 @@
 <section class="metrics-bar" aria-label="Impact Metrics">
   <div class="metrics-grid">
     <div class="metric-item reveal">
-      <div class="metric-number" data-count="500" data-cms-key="metricCandidates">500+</div>
-      <div class="metric-label" data-cms-key="metricCandidatesLabel">Candidates Empowered</div>
+      <div class="metric-number" data-count="12" data-cms-key="metricCandidates">12</div>
+      <div class="metric-label" data-cms-key="metricCandidatesLabel">Candidates Featured</div>
     </div>
     <div class="metric-item reveal reveal-delay-1">
-      <div class="metric-number" data-count="25" data-cms-key="metricEvents">25+</div>
-      <div class="metric-label" data-cms-key="metricEventsLabel">Events Hosted</div>
+      <div class="metric-number" data-count="6" data-cms-key="metricEvents">6</div>
+      <div class="metric-label" data-cms-key="metricEventsLabel">Events Scheduled</div>
     </div>
     <div class="metric-item reveal reveal-delay-2">
-      <div class="metric-number" data-count="9" data-cms-key="metricProvinces">9</div>
-      <div class="metric-label" data-cms-key="metricProvincesLabel">Provinces Reached</div>
+      <div class="metric-number" data-count="7" data-cms-key="metricProvinces">7</div>
+      <div class="metric-label" data-cms-key="metricProvincesLabel">Provinces Represented</div>
     </div>
     <div class="metric-item reveal reveal-delay-3">
-      <div class="metric-number" data-count="100" data-cms-key="metricCommunities">100+</div>
-      <div class="metric-label" data-cms-key="metricCommunitiesLabel">Communities Impacted</div>
+      <div class="metric-number" data-count="4" data-cms-key="metricCommunities">4</div>
+      <div class="metric-label" data-cms-key="metricCommunitiesLabel">Sponsors and Partners</div>
     </div>
   </div>
 </section>
@@ -1503,6 +1503,28 @@ function initCountdownTimer() {
 // ANIMATED COUNTERS FOR METRICS
 // ============================================
 function initMetricCounters() {
+  // Hero figures come from live data (approved candidates, scheduled events,
+  // provinces the candidates come from, active sponsors). The HTML values are
+  // only the fallback shown if a request fails.
+  (async () => {
+    try {
+      const [cands, evs, sp] = await Promise.all([
+        fetch('/api/candidates', { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])),
+        fetch('/api/events', { cache: 'no-store' }).then(r => (r.ok ? r.json() : [])),
+        supabase.from('sponsors').select('id').then(r => (r && r.data) || [])
+      ]);
+      const vals = {
+        metricCandidates: Array.isArray(cands) ? cands.length : null,
+        metricEvents: Array.isArray(evs) ? evs.length : null,
+        metricProvinces: Array.isArray(cands) ? new Set(cands.map(c => c.province).filter(Boolean)).size : null,
+        metricCommunities: Array.isArray(sp) ? sp.length : null
+      };
+      Object.keys(vals).forEach(k => {
+        const el = document.querySelector('[data-cms-key="' + k + '"]');
+        if (el && vals[k] !== null) { el.dataset.count = String(vals[k]); el.textContent = String(vals[k]); }
+      });
+    } catch (e) { /* keep fallback figures */ }
+  })();
   const counters = document.querySelectorAll('[data-count]');
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
