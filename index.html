@@ -2309,6 +2309,9 @@ async function loadCMSContent() {
       'venueTextTerms': (t) => t.replace('Terms & Conditions', '<a href="/terms.html" target="_blank">Terms & Conditions</a>').replace('Privacy Policy', '<a href="/privacy.html" target="_blank">Privacy Policy</a>'),
       'modalTextTerms': (t) => t.replace('Terms & Conditions', '<a href="/terms.html" target="_blank">Terms & Conditions</a>').replace('Privacy Policy', '<a href="/privacy.html" target="_blank">Privacy Policy</a>'),
       'joinTextTerms': (t) => t.replace('Terms & Conditions', '<a href="/terms.html" target="_blank">Terms & Conditions</a>').replace('Privacy Policy', '<a href="/privacy.html" target="_blank">Privacy Policy</a>'),
+      // The upload limit in code is 50MB (photos are auto-resized); keep stored CMS wording accurate.
+      'textHeadshotUpload': (t) => t.replace(/max 5 ?MB/i, 'max 50MB, auto-resized'),
+      'textFullbodyUpload': (t) => t.replace(/max 5 ?MB/i, 'max 50MB, auto-resized'),
     };
 
     // Update CMS placeholders
