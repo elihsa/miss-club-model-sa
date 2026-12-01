@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Miss Club Model SA</title>
+<link rel="icon" type="image/png" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -855,7 +856,6 @@
     <li><a href="#contact" data-cms-key="navContact">Contact</a></li>
     <li><a href="#sponsors" data-cms-key="navSponsors">Sponsors</a></li>
   </ul>
-  <a href="/admin.html" class="nav-admin-btn" data-cms-key="navAdmin" style="color: var(--gold); border: 1px solid var(--gold); padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; text-decoration: none; transition: all 0.3s;">Admin</a>
 </nav>
 
 <!-- VERTICAL FIXED LOGO (left edge, stays still while page scrolls) -->
@@ -1357,7 +1357,7 @@
         <div class="form-row">
           <div class="form-group">
             <label data-cms-key="venueLabelAvailability">Available Dates</label>
-            <input type="date" name="availability" placeholder="Select date" data-cms-key="venuePlaceholderAvailability">
+            <input type="text" name="availability" placeholder="e.g. Weekends, March - May 2027" data-cms-key="venuePlaceholderAvailability">
           </div>
         </div>
         <div class="form-group checkbox-group">
@@ -1708,24 +1708,32 @@ function renderEvents(events) {
     return;
   }
 
+  // Event names/descriptions are admin-supplied; escape them before innerHTML
+  // (QA finding 1 Dec 2026: event names rendered as raw HTML).
   grid.innerHTML = filtered.map(event => `
     <article class="event-card${event.poster_url ? '' : ' no-poster'}">
-      ${event.poster_url ? `<img class="event-poster" src="${event.poster_url}" alt="${event.name} poster" loading="lazy">` : ''}
+      ${event.poster_url ? `<img class="event-poster" src="${escapeHtml(event.poster_url)}" alt="${escapeHtml(event.name || 'Event')} poster" loading="lazy">` : ''}
       <div class="event-content">
-        <h3>${event.name || 'Untitled Event'}</h3>
+        <h3>${escapeHtml(event.name || 'Untitled Event')}</h3>
         <div class="event-meta">
           <span>📅 ${event.event_date ? new Date(event.event_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : 'TBA'}</span>
-          ${event.event_time ? `<span>🕐 ${event.event_time}</span>` : ''}
-          <span>📍 ${event.location || 'TBA'}</span>
+          ${event.event_time ? `<span>🕐 ${escapeHtml(event.event_time)}</span>` : ''}
+          <span>📍 ${escapeHtml(event.location || 'TBA')}</span>
         </div>
-        <p>${event.description || 'Event details coming soon.'}</p>
+        <p>${escapeHtml(event.description || 'Event details coming soon.')}</p>
         <div class="event-actions" style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
-          <a href="#apply" class="btn" data-event="${event.id}">Apply for this Event</a>
-          <button class="btn btn-secondary" onclick="openTellMeMore('${event.id}', '${event.name.replace(/'/g, "\\'")}')">Tell Me More</button>
+          <a href="#apply" class="btn" data-event="${escapeHtml(event.id)}">Apply for this Event</a>
+          <button class="btn btn-secondary" data-event-id="${escapeHtml(event.id)}" data-event-name="${escapeHtml(event.name || '')}">Tell Me More</button>
         </div>
       </div>
     </article>
   `).join('');
+
+  // Tell Me More buttons: read the event id/name from data attributes instead
+  // of interpolating them into an inline onclick string.
+  grid.querySelectorAll('.btn-secondary[data-event-id]').forEach(btn => {
+    btn.addEventListener('click', () => openTellMeMore(btn.dataset.eventId, btn.dataset.eventName));
+  });
 
   // Add click handlers for apply buttons
   grid.querySelectorAll('.event-content .btn').forEach(btn => {
@@ -1744,12 +1752,41 @@ function renderEvents(events) {
 // ============================================
 // TELL ME MORE MODAL
 // ============================================
-// Module scripts do not create globals; inline onclick handlers need these.
+// Module scripts do not create globals; inline on* handlers need these.
+// (QA finding 1 Dec 2026: the Apply form's onchange photo/video handlers and
+// the venue website formatter were undefined because they lived in module scope.)
 window.openTellMeMore = openTellMeMore;
+window.handleImageUpload = handleImageUpload;
+window.handleVideoUpload = handleVideoUpload;
+window.formatWebsiteUrl = formatWebsiteUrl;
 
 function openTellMeMore(eventId, eventName) {
   document.getElementById('modalEventId').value = eventId;
   document.getElementById('modalEventName').textContent = eventName;
+
+  // Populate the favorite-candidate dropdown with approved candidates
+  // registered to THIS event (from /api/candidates, which is approved-only).
+  // (QA finding 1 Dec 2026: the dropdown was always empty on the home page.)
+  const select = document.getElementById('modalFavoriteCandidate');
+  if (select) {
+    select.innerHTML = '<option value="">Select a candidate or leave blank</option>';
+    fetch('/api/candidates', { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : []))
+      .then(list => {
+        const candidates = (Array.isArray(list) ? list : [])
+          .filter(c => c && c.status === 'approved' && c.event_id === eventId)
+          .map(c => ({ name: c.full_name || c.name || 'Candidate', id: c.id }));
+        select.innerHTML = '<option value="">Select a candidate or leave blank</option>';
+        candidates.forEach(c => {
+          const opt = document.createElement('option');
+          opt.value = c.id;
+          opt.textContent = c.name;
+          select.appendChild(opt);
+        });
+      })
+      .catch(() => { /* keep the free-choice field */ });
+  }
+
   document.getElementById('tellMeMoreModal').classList.add('show');
   document.body.style.overflow = 'hidden';
 }
@@ -1927,9 +1964,11 @@ function renderSpotlightCards(candidates) {
   const grid = document.getElementById('spotlightGrid');
   if (!grid) return;
 
-  // Filter approved candidates, take up to 4 for spotlight
+  // Approved candidates only; never fall back to unapproved applications
+  // (QA finding 1 Dec 2026: the spotlight showed undecided applicants when
+  // no approved candidates existed).
   const approved = (candidates || []).filter(c => c.status === 'approved');
-  const spotlight = approved.length > 0 ? approved.slice(0, 4) : (candidates || []).slice(0, 4);
+  const spotlight = approved.slice(0, 4);
 
   if (spotlight.length === 0) {
     grid.innerHTML = '<p style="text-align:center; color:#888; grid-column:1/-1;">No finalists to spotlight yet.</p>';
@@ -1999,6 +2038,21 @@ document.getElementById('applicationForm').addEventListener('submit', async func
         data[key] = value;
       }
     });
+
+    // Minimum age: candidates must be 18+ (Terms & Conditions and Privacy
+    // Policy both state 18+; QA finding 1 Dec 2026: no age check existed).
+    if (data.dob) {
+      const dobDate = new Date(data.dob);
+      const age = Math.floor((Date.now() - dobDate.getTime()) / (365.25 * 24 * 3600 * 1000));
+      if (isNaN(dobDate.getTime()) || age < 18) {
+        msgEl.className = 'form-message error';
+        msgEl.style.display = 'block';
+        msgEl.textContent = '✗ Applicants must be at least 18 years old. Please check the date of birth.';
+        btn.textContent = 'Submit Application';
+        btn.disabled = false;
+        return;
+      }
+    }
 
     // Upload files to Supabase Storage
     for (const [key, file] of Object.entries(files)) {
@@ -2095,12 +2149,10 @@ document.getElementById('venueForm').addEventListener('submit', async function(e
       msgEl.className = 'form-message success';
       msgEl.textContent = '✓ Venue application submitted! Our team will review and contact you within 3-5 business days.';
       this.reset();
-      setTimeout(() => {
-        msgEl.className = 'form-message';
-        msgEl.textContent = '';
-        btn.textContent = 'Submit Venue Application';
-        btn.disabled = false;
-      }, 3000);
+      // Keep the success message on screen (QA finding 1 Dec 2026: it
+      // disappeared after 3 seconds, before most users could read it).
+      btn.textContent = 'Submit Venue Application';
+      btn.disabled = false;
     } else {
       throw new Error(result.message || 'Submission failed');
     }

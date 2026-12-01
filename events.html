@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Events - Miss Club Model SA</title>
+<link rel="icon" type="image/png" href="/logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -320,7 +321,6 @@
     <li><a href="/#contact" data-cms-key="navContact">Contact</a></li>
     <li><a href="/#sponsors" data-cms-key="navSponsors">Sponsors</a></li>
   </ul>
-  <a href="/admin.html" class="nav-admin-btn" data-cms-key="navAdmin" style="color: var(--gold); border: 1px solid var(--gold); padding: 8px 16px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; text-decoration: none; transition: all 0.3s;">Admin</a>
 </nav>
 
 <!-- VERTICAL FIXED LOGO (left edge, stays still while page scrolls) -->
@@ -481,6 +481,13 @@ window.toggleForm = toggleForm;
 window.openTellMeMore = openTellMeMore;
 window.toggleVenueForm = toggleVenueForm;
 
+// Escape admin/applicant-supplied text before it goes anywhere near innerHTML.
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   await loadEvents();
   renderEvents();
@@ -582,18 +589,22 @@ function renderEvents() {
     return;
   }
 
+  // Event names/descriptions are admin-supplied; escape them before innerHTML
+  // (QA finding 1 Dec 2026: event names rendered as raw HTML).
   grid.innerHTML = filteredEvents.map(event => {
     const date = event.event_date ? new Date(event.event_date).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' }) : 'TBA';
-    const time = event.event_time ? `🕐 ${event.event_time}` : '';
-    const desc = event.description ? `<p>${event.description}</p>` : '<p style="color:#888;">Event details coming soon.</p>';
-    const location = event.location ? `<span>📍 ${event.location}</span>` : '';
+    const time = event.event_time ? `🕐 ${escapeHtml(event.event_time)}` : '';
+    const desc = event.description ? `<p>${escapeHtml(event.description)}</p>` : '<p style="color:#888;">Event details coming soon.</p>';
+    const location = event.location ? `<span>📍 ${escapeHtml(event.location)}</span>` : '';
     const hasPoster = event.poster_url && event.poster_url.trim() !== '';
+    const eventName = escapeHtml(event.name || 'Untitled Event');
+    const eventId = escapeHtml(event.id);
 
     return `
       <article class="event-card${hasPoster ? '' : ' no-poster'}">
-        ${hasPoster ? `<img class="event-poster" src="${event.poster_url}" alt="${event.name} poster" loading="lazy">` : ''}
+        ${hasPoster ? `<img class="event-poster" src="${escapeHtml(event.poster_url)}" alt="${eventName} poster" loading="lazy">` : ''}
         <div class="event-content">
-          <h3>${event.name || 'Untitled Event'}</h3>
+          <h3>${eventName}</h3>
           <div class="event-meta">
             <span>📅 ${date}</span>
             ${time ? `<span>${time}</span>` : ''}
@@ -602,12 +613,12 @@ function renderEvents() {
           ${desc}
 
           <div class="event-actions" style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
-            <button class="btn" onclick="toggleForm('${event.id}')" id="btn-${event.id}" data-cms-key="btnRegisterInterest">Register Interest</button>
-            <button class="btn btn-secondary" onclick="openTellMeMore('${event.id}', '${event.name.replace(/'/g, "\\'")}')" data-cms-key="btnTellMeMore">Tell Me More</button>
+            <button class="btn" onclick="toggleForm('${eventId}')" id="btn-${eventId}" data-cms-key="btnRegisterInterest">Register Interest</button>
+            <button class="btn btn-secondary" data-event-id="${eventId}" data-event-name="${eventName}" data-cms-key="btnTellMeMore">Tell Me More</button>
           </div>
 
-          <div class="join-form" id="form-${event.id}">
-            <h4 data-cms-key="joinFormTitle">Register Interest for ${event.name}</h4>
+          <div class="join-form" id="form-${eventId}">
+            <h4 data-cms-key="joinFormTitle">Register Interest for ${eventName}</h4>
             <p class="form-intro" data-cms-key="joinFormIntro">Enter your details below to join this event. We'll send you the event schedule, ticket links, and any other important information after you sign up.</p>
             <form id="joinForm-${event.id}">
               <div class="form-row">
@@ -643,6 +654,12 @@ function renderEvents() {
       </article>
     `;
   }).join('');
+
+  // Tell Me More buttons: read the event id/name from data attributes instead
+  // of interpolating them into an inline onclick string.
+  grid.querySelectorAll('.btn-secondary[data-event-id]').forEach(btn => {
+    btn.addEventListener('click', () => openTellMeMore(btn.dataset.eventId, btn.dataset.eventName));
+  });
 
   // Attach form submit handlers
   filteredEvents.forEach(event => {
