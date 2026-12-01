@@ -47,9 +47,20 @@ function parseCSV(text) {
     // Unescape doubled quotes (from CSV export)
     value = value.replace(/""/g, '"');
 
+    value = tidyCopy(value);
+
     if (key) content[key] = value;
   }
   return content;
+}
+
+// Proper English: the sheet export drops the space after commas and leaves stray quotes around links.
+function tidyCopy(value) {
+  if (!value || /^https?:\/\//i.test(value)) return value;
+  // stray quotes that CSV export left around inline links: terms,"<a ...>x</a>","and <a ...>
+  value = value.replace(/,?\s*"(<a\b)/g, ', $1').replace(/(<\/a>)"\s*,?\s*"?(?=\s*\w)/g, '$1 ');
+  // space after a comma or semicolon that is followed directly by a letter (not inside tags or URLs)
+  return value.split(/(<[^>]*>|https?:\/\/\S+)/).map((part, i) => (i % 2 ? part : part.replace(/([,;])(?=[A-Za-z])/g, '$1 '))).join('');
 }
 
 module.exports = handler;

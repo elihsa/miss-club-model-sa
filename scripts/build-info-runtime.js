@@ -13,7 +13,7 @@
     el.title = 'Build ' + info.build + ' generated ' + (info.buildTime || '');
   }
 
-  fetch('build-info.json', { cache: 'no-store' })
+  fetch('/build-info.json', { cache: 'no-store' })
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(render)
     .catch(function () {
