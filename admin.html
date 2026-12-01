@@ -2555,11 +2555,15 @@ async function deleteSponsor(id) {
   const name = record ? record.name : 'this sponsor';
   if (!confirm(`Delete sponsor "${name}"? This cannot be undone.`)) return;
   try {
-    const { error } = await supabase
-      .from('sponsors')
-      .delete()
-      .eq('id', id);
-    if (error) throw error;
+    const token = await getAccessToken();
+    if (!token) throw new Error('Your admin session has expired. Please sign in again.');
+    const delRes = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+      body: JSON.stringify({ action: 'deleteRecord', table: 'sponsors', id })
+    });
+    const delJson = await delRes.json().catch(() => ({}));
+    if (!delRes.ok) throw new Error(delJson.error || 'Could not delete sponsor');
     loadData();
   } catch (err) {
     alert('Error deleting sponsor: ' + err.message);
