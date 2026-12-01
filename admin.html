@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Admin Dashboard - Miss Club Model SA</title>
+<link rel="icon" type="image/png" href="/logo.png">
 <style>
   :root {
     --gold: #c9a84c;
@@ -710,6 +711,36 @@ try {
   const dashboardView = document.getElementById('dashboardView');
   if (loginView) loginView.style.display = 'block';
   if (dashboardView) dashboardView.style.display = 'none';
+}
+
+// Applicant media lives in the 'videos' bucket, which is being moved to
+// private (POPIA: applicant photos/videos must not be world readable).
+// signedMediaUrl swaps a stored public URL for a 1-hour signed URL (the
+// signed-in admin is allowed by the bucket's authenticated read policy) and
+// returns the original URL when signing is not possible, so the dashboard
+// works in both bucket states.
+async function signedMediaUrl(url) {
+  if (!url || typeof url !== 'string' || !supabase) return url;
+  const marker = '/object/public/videos/';
+  const idx = url.indexOf(marker);
+  if (idx === -1) return url;
+  const path = url.slice(idx + marker.length);
+  try {
+    const { data, error } = await supabase.storage.from('videos').createSignedUrl(path, 3600);
+    if (error || !data || !data.signedUrl) return url;
+    return data.signedUrl;
+  } catch (e) {
+    return url;
+  }
+}
+
+// After rendering, swap every data-media element's src for a signed URL.
+function signMediaIn(container) {
+  if (!container) return;
+  container.querySelectorAll('[data-media]').forEach(async el => {
+    const signed = await signedMediaUrl(el.getAttribute('data-media'));
+    if (signed) el.src = signed;
+  });
 }
 
 // Verify supabase is available
@@ -1461,7 +1492,7 @@ function renderTable() {
       if (colKey === 'headshot_url' || colKey === 'fullbody_url' || colKey === 'video_url') {
         if (value) {
           const isVideo = colKey === 'video_url';
-          cellsHtml += `<td><${isVideo ? 'video' : 'img'} class="media-thumb" src="${value}" ${isVideo ? 'muted' : ''} onclick="openMediaModal('${value}', ${isVideo})" title="Click to view"></${isVideo ? 'video' : 'img'}></td>`;
+          cellsHtml += `<td><${isVideo ? 'video' : 'img'} class="media-thumb" src="${value}" data-media="${value}" ${isVideo ? 'muted' : ''} onclick="openMediaModal('${value}', ${isVideo})" title="Click to view"></${isVideo ? 'video' : 'img'}></td>`;
         } else {
           cellsHtml += '<td class="empty-cell">—</td>';
         }
@@ -1560,6 +1591,7 @@ function renderTable() {
 
     return `<tr>${cellsHtml}<td>${actionsHtml}</td></tr>`;
   }).join('');
+  signMediaIn(tableBody);
 }
 
 // Column sorting state
@@ -1887,6 +1919,11 @@ async function viewRecord(id) {
   }
 
   modalBody.innerHTML = html;
+  // Signed URLs for applicant media (private bucket)
+  modalBody.querySelectorAll('img[src*="/object/public/videos/"], video[src*="/object/public/videos/"], source[src*="/object/public/videos/"]').forEach(async el => {
+    const signed = await signedMediaUrl(el.getAttribute('src'));
+    if (signed) { el.setAttribute('src', signed); if (el.parentElement && el.parentElement.load) el.parentElement.load(); }
+  });
   detailModal.classList.add('show');
 }
 
@@ -2079,8 +2116,10 @@ function modalUpdateStatus(id, newStatus) {
 }
 
 // Open media in new tab modal
-function openMediaModal(url, isVideo) {
-  window.open(url, '_blank');
+async function openMediaModal(url, isVideo) {
+  // Sign first so private-bucket media still opens (falls back to the raw URL).
+  const signed = await signedMediaUrl(url);
+  window.open(signed || url, '_blank');
 }
 
 // Edit record

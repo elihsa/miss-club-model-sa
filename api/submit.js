@@ -170,6 +170,22 @@ async function submitApplication(req, res) {
       });
     }
 
+    // Minimum age 18+ (Terms & Conditions and Privacy Policy state 18+;
+    // QA finding 1 Dec 2026: no age check existed). dob arrives as dob (snake)
+    // or dob already camel-normalised by the client.
+    const dobValue = data.dob || data.dateOfBirth;
+    if (dobValue) {
+      const dobDate = new Date(dobValue);
+      const ageMs = Date.now() - dobDate.getTime();
+      const age = Math.floor(ageMs / (365.25 * 24 * 3600 * 1000));
+      if (isNaN(dobDate.getTime()) || age < 18) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'Applicants must be at least 18 years old.'
+        });
+      }
+    }
+
     // Add timestamp
     data.created_at = new Date().toISOString();
     // Default status for new applications
