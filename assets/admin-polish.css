@@ -1,0 +1,16 @@
+@import url("https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap");
+/* Admin, Site Builder and reset-password: same black and gold look as the public site (1 Dec 2026).
+   Remove the MC-ADMIN-POLISH link line in each page to switch it off. */
+:root { --black:#000; --dark:#0b0b0b; --builder-bg:#000; --builder-surface:#0b0b0b; }
+html { background:#000 !important; }
+body { background:transparent !important; }
+body::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; filter:blur(8px);
+  background:
+    radial-gradient(46vw 70vh at -4% 30%, rgba(222,176,62,.26), transparent 68%),
+    radial-gradient(40vw 62vh at 104% 68%, rgba(236,190,84,.22), transparent 68%),
+    radial-gradient(30vw 36vh at 90% 4%, rgba(250,222,140,.14), transparent 70%),
+    radial-gradient(36vw 34vh at 10% 98%, rgba(196,140,36,.18), transparent 70%);
+}
+button, input, select, textarea { font-family: 'Inter', sans-serif; }
+.btn, .btn-primary, .btn-secondary, button.btn { font-family: 'Playfair Display', serif; font-weight: 600; }
