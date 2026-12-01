@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0
 **Build:** v1.0.0 #90
-**Last Updated:** 2026-11-29T23:31:00+02:00 (SAST), Sponsors menu link + build footer repair (build number and time are stamped by `node scripts/build-info.js` at deploy)
+**Last Updated:** 2026-12-01T09:00:00+02:00 (SAST), Admin candidate edit covers every submitted field; declined/deleted candidates removed from public API (build number and time are stamped by `node scripts/build-info.js` at deploy)
 **Commit:** branch fix/events-nav-admin-columns (hash in build-info.json at build time)
 **Branch:** master
 **Repository:** https://github.com/elihsa/miss-club-model-sa
@@ -12,6 +12,7 @@
 
 ## Change log (latest first)
 
+- **2026-12-01 09:00 SAST, admin candidate edit covers every submitted field; declined/deleted candidates leave the public site.** Eli (1 Dec 2026, WhatsApp voice note): (1) the admin candidate Edit form must allow editing every field the candidate submitted; (2) declining a candidate must remove her from the public site - she still showed. Fix 1: the `applications` schema in `admin.html` listed only 12 columns (including `age` and `location`, which are not real columns) so the Edit modal could not reach most submitted fields. It now lists every submitted field: full_name, dob, email, phone, event, address, city, province, height, occupation, education, instagram, platform, essay, talent, headshot/full-body/video URLs, emergency contact name and phone, terms and media_release checkboxes, status and created_at. The Edit modal gained date (dob), number (height), textarea (essay) and checkbox (terms, media_release) inputs; unchecked checkboxes save as `false`. Fix 2: `GET /api/candidates` returned all rows regardless of status, so declined (and deleted) applicants stayed in the public gallery, Spotlight and profile pages. It now excludes `declined` and `deleted` server-side; admin reads are unchanged (dashboard reads Supabase directly). Verified live before/after (Section 16).
 - **2026-12-01 06:10 SAST, visual refresh (Pulse-style).** New `assets/fx.css` and `assets/fx.js`, loaded from `index.html`, `events.html` and `contact.html` by two lines marked `MC-FX`. Visual only. Fully transparent section/card panes over a slow gold (left) and rose (right) colour flare; mouse spotlight (desktop only) plus a highlight inside panes; scroll progress bar; glass menu; hero entrance and clip/sheen section titles; staggered card entrances. Respects reduced-motion. Form fields keep a faint dark tint for readability; modals unchanged. No IDs, forms, links or API calls changed. **Revert:** git tag `pre-restyle-2026-12-01` (commit 2d1c830) holds the previous version; to switch the effect off quickly, delete the two `MC-FX` lines from the three pages.
 - **2026-11-29 23:31 SAST, Sponsors top-menu link, sponsors data layer live, build footer repaired.** The top menu on all three public pages now ends with **Sponsors** after Contact, matching the home page section order (`#sponsors` on `index.html`, `/#sponsors` from `events.html` and `contact.html`; CMS key `navSponsors`). The hamburger collapse breakpoint moved from 1100px to 1200px so the nine links plus Admin do not wrap on tablets. Ran `CREATE_MISSING_TABLES.sql` on the live Supabase project: created the `sponsors`, `interested_parties`, `event_organizers` and `events` tables with their RLS policies, and added `image/webp` to the `videos` bucket allowlist. Created the public `sponsors` storage bucket (5 MB, jpeg/png/webp/svg) and its two `storage.objects` policies (see Section 5). Verified end to end on the live site: a sponsor added in Admin > Sponsors appeared in the home page "Our Sponsors" section with its logo served from the bucket. Build footer fix: removed a leftover duplicate `#buildInfo` div ("Build info pending") and its reference to the root `/build-info-runtime.js`, which fetched the non-existent `/api/build-info` and overwrote the footer with "Build info unavailable". The single footer line is filled by `scripts/build-info-runtime.js` reading the static `build-info.json`. The root `/build-info-runtime.js` is now unreferenced and is a deletion candidate.
 
@@ -260,7 +261,7 @@ All under `/api/` (Vercel serverless functions).
 | `/api/settings` | `GET` (public), `POST`/`PUT` (admin session) | Service key | Get/update site settings (email config, signatures, site name) and design tokens (`?key=design_tokens`) |
 | `/api/cms` | `GET` | Public | Fetch CMS content from published Google Sheet CSV |
 | `/api/event-interest` | `GET`, `POST` | Service key | Event interest subscription management |
-| `/api/candidates` | `GET` (public) | Service key | List candidates: public display fields only (no applicant PII); full records via the signed-in admin dashboard |
+| `/api/candidates` | `GET` (public) | Service key | List candidates: public display fields only (no applicant PII); `declined` and `deleted` rows excluded; full records via the signed-in admin dashboard |
 
 ### Admin Actions (`/api/admin` POST body)
 ```json
@@ -523,6 +524,16 @@ Site media is NOT part of the build problem: the repo holds only ~3 MB of site i
 **Public vs private (POPIA):** shown publicly - name, city, province, event, platform, essay, occupation, education, height, talent, Instagram handle, headshot and full-length photos (the pageant publicity material applicants submit for publication). Kept server-side - date of birth, email, phone, street address, emergency contacts, intro video and file metadata; the admin dashboard reads full records through Supabase as before. Eli was told this split in chat (1 Dec 2026) and can ask for more or less to be shown.
 
 **Security while in the area:** candidate and spotlight rendering on the home page previously interpolated applicant-supplied fields (name, essay, platform, photo URLs) into `innerHTML` unescaped - stored XSS via the application form. Both renderers now escape all applicant text and only allow `https:` image URLs; `candidate.html` renders exclusively through `textContent`/validated attributes.
+
+## 16. Admin Candidate Edit + Decline Visibility (1 Dec 2026)
+
+**Request:** Eli (1 Dec 2026, WhatsApp voice note): the admin candidate Edit form must cover every field the candidate submitted, and declining a candidate must remove her from the public site.
+
+**What shipped:**
+- `admin.html` `applications` schema now mirrors the real `applications` columns (Section 4): dob, address, city, province, height, occupation, education, instagram, essay, talent, emergency_name, emergency_phone, terms and media_release added; `age` and `location` removed (no such columns; the form never collected them). The Edit modal renders dob as a date picker, height as a number, essay as a textarea, and terms/media_release as checkboxes (saved as real booleans). Saves still route through `/api/admin` `updateRecord`; unchanged fields round-trip, and empty optional fields are still left untouched (a field cannot be cleared to blank from this form - clear it in Supabase if ever needed).
+- `api/candidates.js` adds a server-side filter excluding `status IN ('declined','deleted')`. The public gallery, Spotlight and `/candidate?id=` profile pages all read this endpoint, so a declined candidate disappears from all three at once; her profile URL shows the friendly not-found page. The admin dashboard is unaffected (direct Supabase read).
+
+**Live verification (1 Dec 2026):** before the fix, `/api/candidates` returned 14 rows including 2 `declined` and 5 `deleted`. After: 7 rows, none declined/deleted; a declined candidate's profile URL returns the not-found state; approved candidates still render. Admin Edit modal screenshotted showing all fields; a test edit saved and persisted.
 
 ---
 

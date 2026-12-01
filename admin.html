@@ -749,15 +749,27 @@ const tableSchemas = {
     title: 'Candidate Applications',
     allColumns: [
       { key: 'full_name', label: 'Name', required: true, sortable: true },
+      { key: 'dob', label: 'Date of Birth', sortable: true },
       { key: 'email', label: 'Email', required: true, sortable: true },
       { key: 'phone', label: 'Phone', sortable: true },
-      { key: 'age', label: 'Age', sortable: true },
-      { key: 'location', label: 'Location', sortable: true },
       { key: 'event_id', label: 'Event', sortable: true },
+      { key: 'address', label: 'Address', sortable: true },
+      { key: 'city', label: 'City', sortable: true },
+      { key: 'province', label: 'Province', sortable: true },
+      { key: 'height', label: 'Height (cm)', sortable: true },
+      { key: 'occupation', label: 'Occupation', sortable: true },
+      { key: 'education', label: 'Education', sortable: true },
+      { key: 'instagram', label: 'Instagram', sortable: true },
       { key: 'platform', label: 'Platform / Advocacy', sortable: true },
+      { key: 'essay', label: 'Essay', sortable: false },
+      { key: 'talent', label: 'Talent', sortable: true },
       { key: 'headshot_url', label: 'Headshot', sortable: false },
       { key: 'fullbody_url', label: 'Full Body', sortable: false },
       { key: 'video_url', label: 'Video', sortable: false },
+      { key: 'emergency_name', label: 'Emergency Contact', sortable: true },
+      { key: 'emergency_phone', label: 'Emergency Phone', sortable: true },
+      { key: 'terms', label: 'Terms Accepted', sortable: true },
+      { key: 'media_release', label: 'Media Release', sortable: true },
       { key: 'status', label: 'Status', sortable: true },
       { key: 'created_at', label: 'Date', sortable: true },
     ],
@@ -2108,18 +2120,33 @@ function editRecord(id) {
           </select>
         </div>
       `;
-    } else if (col.key === 'description' || col.key === 'platform') {
+    } else if (col.key === 'description' || col.key === 'platform' || col.key === 'essay') {
       fieldsHtml += `
         <div class="form-group full-width">
           <label>${col.label}</label>
           <textarea name="${col.key}" rows="3">${value}</textarea>
         </div>
       `;
-    } else if (col.key === 'event_date') {
+    } else if (col.key === 'event_date' || col.key === 'dob') {
       fieldsHtml += `
         <div class="form-group">
           <label>${col.label}</label>
           <input type="date" name="${col.key}" value="${value}" ${col.required ? 'required' : ''}>
+        </div>
+      `;
+    } else if (col.key === 'height') {
+      fieldsHtml += `
+        <div class="form-group">
+          <label>${col.label}</label>
+          <input type="number" name="${col.key}" value="${value}" min="100" max="250" placeholder="e.g., 170">
+        </div>
+      `;
+    } else if (col.key === 'terms' || col.key === 'media_release') {
+      fieldsHtml += `
+        <div class="form-group">
+          <label style="display:flex; align-items:center; gap:8px; margin-top:8px;">
+            <input type="checkbox" name="${col.key}" ${record[col.key] ? 'checked' : ''}> ${col.label}
+          </label>
         </div>
       `;
     } else if (col.key === 'event_time') {
@@ -2235,6 +2262,13 @@ editForm.addEventListener('submit', async (e) => {
   if (currentTable === 'sponsors') {
     if ('is_active' in updates) updates.is_active = updates.is_active === 'on' || updates.is_active === true;
     else updates.is_active = false;
+  }
+
+  // Convert candidate checkboxes to booleans (absent from FormData when unchecked)
+  if (currentTable === 'applications') {
+    ['terms', 'media_release'].forEach(k => {
+      updates[k] = updates[k] === 'on' || updates[k] === true;
+    });
   }
 
   if (currentTable === 'sponsors') {

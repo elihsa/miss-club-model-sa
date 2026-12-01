@@ -33,6 +33,8 @@ function handler(req, res) {
 // Applicant PII (dob, email, phone, address, emergency-contact fields, intro
 // video and file metadata) stays server-side; the signed-in admin dashboard
 // reads full records through Supabase directly.
+// Declined and deleted applications are never public (Eli, 1 Dec 2026):
+// declining a candidate in admin must remove her from the site.
 const PUBLIC_FIELDS = 'id, full_name, city, province, event_id, event_name, status, platform, essay, occupation, education, height, talent, instagram, headshot_url, fullbody_url, created_at';
 
 async function getCandidates(req, res) {
@@ -40,6 +42,7 @@ async function getCandidates(req, res) {
     const { data, error } = await supabase
       .from('applications')
       .select(PUBLIC_FIELDS)
+      .not('status', 'in', '("declined","deleted")')
       .order('created_at', { ascending: false });
 
     if (error) throw error;
