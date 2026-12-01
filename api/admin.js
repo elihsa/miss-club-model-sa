@@ -1,6 +1,7 @@
 const { createClient } = require('@supabase/supabase-js');
 const { Resend } = require('resend');
 const { EMAIL_FROM } = require('../lib/emailFrom');
+const { getAdminUser } = require('../lib/requireAdmin');
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_KEY;
@@ -35,7 +36,7 @@ const ALLOWED_ORIGINS = [
   'http://127.0.0.1:3000'
 ];
 
-function handler(req, res) {
+async function handler(req, res) {
   const origin = req.headers.origin;
   if (origin && ALLOWED_ORIGINS.includes(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -49,14 +50,19 @@ function handler(req, res) {
     return res.status(200).end();
   }
 
-  // Verify admin authorization
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({ error: 'Unauthorized - missing admin token' });
+  // Verify admin authorization: the bearer token must be a real Supabase session
+  // of an owner / admin / manager (a header that merely exists is not enough).
+  const caller = await getAdminUser(req);
+  if (!caller) {
+    return res.status(401).json({ error: 'Unauthorized - sign in as an admin' });
   }
+  req.adminUser = caller;
 
   // Support both body (POST) and query (GET/DELETE) for action parameter
   const action = req.body?.action || req.query?.action;
+  if (['createUser', 'updateUser', 'deleteUser'].includes(action) && !['owner', 'admin'].includes(caller.role)) {
+    return res.status(403).json({ error: 'Only owners and admins can manage users.' });
+  }
   const { table, id, data, status } = req.body || {};
 
   switch (req.method) {
@@ -289,6 +295,7 @@ async function getEventFilter(req, res, table) {
       const { data, error } = await supabase
         .from('events')
         .select('id, name, event_date')
+        .eq('status', 'launched')
         .order('event_date', { ascending: false });
       if (error) throw error;
       return res.status(200).json({ status: 'success', data: data || [] });
@@ -495,7 +502,10 @@ async function createAdminUser(req, res) {
     return res.status(400).json({ error: 'Email and password are required' });
   }
 
-  const cleanRole = ['owner', 'admin', 'manager'].includes(role) ? role : 'manager';
+  if (role === 'owner') {
+    return res.status(403).json({ error: 'The owner role cannot be assigned.' });
+  }
+  const cleanRole = ['admin', 'manager'].includes(role) ? role : 'manager';
 
   const { data, error } = await supabase.auth.admin.createUser({
     email,
@@ -567,6 +577,10 @@ async function deleteAdminUser(req, res) {
     return res.status(400).json({ error: 'User ID is required' });
   }
 
+  // Never allow removing your own account
+  if (req.adminUser && req.adminUser.id === userId) {
+    return res.status(403).json({ error: 'You cannot remove your own account.' });
+  }
   // Never allow deleting the owner account
   const { data: existing } = await supabase.auth.admin.getUserById(userId);
   if (existing && existing.user && existing.user.email === 'elihsa@gmail.com') {
