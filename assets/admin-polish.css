@@ -38,3 +38,27 @@ body::after {
 @keyframes mcTwinkleB { from { opacity: 1; } to { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none !important; opacity: .6; } }
 @media (max-width: 767px) { body::after { display: none; } }
+
+/* Dropdowns (selects): black and gold, dark native popup, clear hover and selected states */
+select, .form-group select {
+  color-scheme: dark;
+  background-color: #000 !important;
+  color: #f5f0e8 !important;
+  border-color: #8b6914;
+  accent-color: #c9a84c;
+}
+select:focus { border-color: #c9a84c; outline: none; box-shadow: 0 0 0 2px rgba(201,168,76,.25); }
+select option, select optgroup {
+  background-color: #000;
+  color: #f5f0e8;
+}
+select option:hover, select option:focus {
+  background: #c9a84c linear-gradient(#c9a84c, #c9a84c);
+  color: #000;
+}
+select option:checked {
+  background: #3a2f12 linear-gradient(#3a2f12, #3a2f12);
+  color: #f0d878;
+  font-weight: 600;
+}
+select option:disabled { color: #777; }
