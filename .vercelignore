@@ -28,6 +28,7 @@ workspace/
 *.sql
 *.csv
 *.txt
+!robots.txt
 *.gs
 admin-stub-test.js
 create_missing_tables.js
