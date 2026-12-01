@@ -97,3 +97,37 @@ section:not(.hero):not(.spotlight-section)::before {
 
 /* Venue Partner: the framed second text block is removed */
 .venue-intro { display: none !important; }
+
+/* Twinkling gold stars (replaces the side flares, Eli 1 Dec 2026): two tiled layers of tiny dots that
+   fade in and out at different speeds. Pure CSS, opacity only (no repaint), static for reduced motion. */
+body::before, body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; filter: none !important;
+  animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate;
+}
+body::before {
+  background-image:
+    radial-gradient(1.3px 1.3px at 30px 40px, rgba(240,205,110,.95), transparent 100%),
+    radial-gradient(1px 1px at 170px 120px, rgba(255,240,190,.85), transparent 100%),
+    radial-gradient(1.5px 1.5px at 290px 260px, rgba(226,184,78,.9), transparent 100%),
+    radial-gradient(1px 1px at 90px 310px, rgba(255,235,170,.8), transparent 100%),
+    radial-gradient(1.2px 1.2px at 340px 70px, rgba(240,205,110,.85), transparent 100%) !important;
+  background-size: 380px 340px !important; background-repeat: repeat !important; background-position: 0 0 !important;
+  animation-name: mcTwinkleA; animation-duration: 4.5s;
+}
+body::after {
+  background-image:
+    radial-gradient(1.1px 1.1px at 110px 60px, rgba(255,240,190,.9), transparent 100%),
+    radial-gradient(1.6px 1.6px at 250px 170px, rgba(240,205,110,.95), transparent 100%),
+    radial-gradient(1px 1px at 60px 220px, rgba(226,184,78,.85), transparent 100%),
+    radial-gradient(1.3px 1.3px at 320px 300px, rgba(255,235,170,.85), transparent 100%),
+    radial-gradient(1px 1px at 200px 20px, rgba(240,205,110,.8), transparent 100%) !important;
+  background-size: 460px 390px !important; background-repeat: repeat !important;
+  animation-name: mcTwinkleB; animation-duration: 6.5s;
+}
+@keyframes mcTwinkleA { from { opacity: .25; } to { opacity: 1; } }
+@keyframes mcTwinkleB { from { opacity: 1; } to { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none !important; opacity: .6; } }
+@media (max-width: 767px) { body::after { display: none; } }
+
+/* Any section that still had a grey panel (e.g. Venue Partner on the events page) is black like the rest */
+section:not(.hero), footer, .venue-section, #venue-partner { background: transparent !important; }

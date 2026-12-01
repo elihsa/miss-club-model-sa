@@ -4,13 +4,37 @@
 :root { --black:#000; --dark:#0b0b0b; --builder-bg:#000; --builder-surface:#0b0b0b; }
 html { background:#000 !important; }
 body { background:transparent !important; }
-body::before {
-  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; filter:blur(8px);
-  background:
-    radial-gradient(46vw 70vh at -4% 30%, rgba(222,176,62,.26), transparent 68%),
-    radial-gradient(40vw 62vh at 104% 68%, rgba(236,190,84,.22), transparent 68%),
-    radial-gradient(30vw 36vh at 90% 4%, rgba(250,222,140,.14), transparent 70%),
-    radial-gradient(36vw 34vh at 10% 98%, rgba(196,140,36,.18), transparent 70%);
-}
+
 button, input, select, textarea { font-family: 'Inter', sans-serif; }
 .btn, .btn-primary, .btn-secondary, button.btn { font-family: 'Playfair Display', serif; font-weight: 600; }
+
+/* Twinkling gold stars (replaces the side flares, Eli 1 Dec 2026): two tiled layers of tiny dots that
+   fade in and out at different speeds. Pure CSS, opacity only (no repaint), static for reduced motion. */
+body::before, body::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; filter: none !important;
+  animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate;
+}
+body::before {
+  background-image:
+    radial-gradient(1.3px 1.3px at 30px 40px, rgba(240,205,110,.95), transparent 100%),
+    radial-gradient(1px 1px at 170px 120px, rgba(255,240,190,.85), transparent 100%),
+    radial-gradient(1.5px 1.5px at 290px 260px, rgba(226,184,78,.9), transparent 100%),
+    radial-gradient(1px 1px at 90px 310px, rgba(255,235,170,.8), transparent 100%),
+    radial-gradient(1.2px 1.2px at 340px 70px, rgba(240,205,110,.85), transparent 100%) !important;
+  background-size: 380px 340px !important; background-repeat: repeat !important; background-position: 0 0 !important;
+  animation-name: mcTwinkleA; animation-duration: 4.5s;
+}
+body::after {
+  background-image:
+    radial-gradient(1.1px 1.1px at 110px 60px, rgba(255,240,190,.9), transparent 100%),
+    radial-gradient(1.6px 1.6px at 250px 170px, rgba(240,205,110,.95), transparent 100%),
+    radial-gradient(1px 1px at 60px 220px, rgba(226,184,78,.85), transparent 100%),
+    radial-gradient(1.3px 1.3px at 320px 300px, rgba(255,235,170,.85), transparent 100%),
+    radial-gradient(1px 1px at 200px 20px, rgba(240,205,110,.8), transparent 100%) !important;
+  background-size: 460px 390px !important; background-repeat: repeat !important;
+  animation-name: mcTwinkleB; animation-duration: 6.5s;
+}
+@keyframes mcTwinkleA { from { opacity: .25; } to { opacity: 1; } }
+@keyframes mcTwinkleB { from { opacity: 1; } to { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none !important; opacity: .6; } }
+@media (max-width: 767px) { body::after { display: none; } }
