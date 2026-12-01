@@ -271,16 +271,31 @@
   .column-item label { color: var(--cream); font-size: 0.9rem; cursor: pointer; flex: 1; }
   .column-item .drag-handle { color: var(--gold); cursor: grab; }
 
+  /* Columns modal and misc theming */
+  .column-modal .column-item { background: #000; }
+  .column-modal .column-item label { color: var(--cream); }
+  .column-modal .modal-actions { display: flex; justify-content: flex-end; margin-top: 20px; }
+  .role-select { min-width: 120px; background: var(--black); color: var(--cream); border: 1px solid var(--gold-dark); border-radius: 6px; padding: 6px 8px; }
+  td:last-child, th:last-child { min-width: 120px; }
+  #dashboardView { overflow-x: hidden; }
+  .table-container { max-width: 100%; -webkit-overflow-scrolling: touch; }
+
   /* RESPONSIVE */
   @media (max-width: 768px) {
-    nav { padding: 15px 20px; }
-    #dashboardView { padding: 100px 20px 40px; }
+    nav { padding: 10px 14px; flex-wrap: wrap; gap: 6px; position: sticky; top: 0; }
+    nav .logo-text { font-size: 0.95rem; letter-spacing: 1px; white-space: nowrap; }
+    .nav-actions { gap: 6px; flex-wrap: wrap; }
+    .nav-actions .btn-secondary, .nav-actions .btn-logout { padding: 6px 10px; font-size: 0.75rem; }
+    #dashboardView { padding: 24px 14px 40px; }
+    .tabs { gap: 6px; }
+    .tab-btn { padding: 8px 12px; font-size: 0.8rem; }
+    .action-btns { flex-direction: row; }
+    .toolbar-right { flex-wrap: wrap; }
     .stats-grid { grid-template-columns: repeat(2, 1fr); }
     th, td { padding: 10px 8px; font-size: 0.8rem; }
-    .action-btns { flex-direction: column; }
     .modal-row { grid-template-columns: 1fr; }
     .modal-label { border-bottom: 1px solid var(--gold-dark); padding-bottom: 5px; margin-bottom: 5px; }
-    .tabs { justify-content: center; }
+    .tabs { justify-content: flex-start; }
     .page-header { flex-direction: column; align-items: flex-start; gap: 15px; }
     .toolbar { flex-direction: column; align-items: stretch; }
     .toolbar-right { margin-left: 0; justify-content: flex-start; }
@@ -487,7 +502,7 @@
       <div class="form-row">
         <div class="form-group">
           <label>Website URL</label>
-          <input type="text" name="website_url" placeholder="https://sponsor.co.za">
+          <input type="url" name="website_url" placeholder="https://sponsor.co.za">
         </div>
         <div class="form-group">
           <label>Tier</label>
@@ -534,7 +549,7 @@
       </div>
       <div class="form-group checkbox-group">
         <label style="display:flex; align-items:center; gap:8px;">
-          <input type="checkbox" name="is_active" checked> Active (visible on site)
+          <input type="checkbox" name="is_active"> Active (visible on site)
         </label>
       </div>
       <div class="modal-actions">
@@ -563,7 +578,6 @@
         <div class="form-group">
           <label>Role</label>
           <select name="role">
-            <option value="owner">Owner (full access, cannot be removed)</option>
             <option value="admin">Admin (full access, can manage users)</option>
             <option value="manager" selected>Manager (view/edit data, no user management)</option>
           </select>
@@ -650,7 +664,7 @@
             <option value="#f39c12">Orange</option>
           </select>
           <select id="emailBgColor" onchange="document.execCommand('hiliteColor',false,this.value);this.value=''" style="padding:4px;background:var(--black);color:var(--cream);border:1px solid var(--gold-dark);border-radius:4px;font-size:0.8rem;">
-            <option value="">Hlgt Color</option>
+            <option value="">Highlight</option>
             <option value="#c9a84c33">Gold</option>
             <option value="#0a0a0a">Black</option>
             <option value="#1a1a1a">Dark Gray</option>
@@ -664,7 +678,7 @@
           <p>We're excited to share an important update regarding the upcoming event.</p>
           <p>Best regards,<br>The Miss Club Model SA Team</p>
         </div>
-        <p style="color:#888; font-size:0.75rem; margin-top:6px;">💡 Use <code style="color:var(--gold);">{name}</code> to personalize each email with the recipient's name. An unsubscribe link is automatically added.</p>
+        <p style="color:#888; font-size:0.75rem; margin-top:6px;">💡 Type <code style="color:var(--gold);">{name}</code> where each recipient's name should go; it is filled in automatically when the email is sent (the preview below shows it). An unsubscribe link is automatically added.</p>
       </div>
       <div class="form-group">
         <label>Preview (first recipient)</label>
@@ -892,7 +906,7 @@ const tableSchemas = {
       { key: 'created_at', label: 'Created', sortable: true },
     ],
     defaultColumns: ['name', 'logo_url', 'website_url', 'tier', 'is_active', 'display_order', 'created_at'],
-    statusOptions: [],
+    statusOptions: ['active', 'inactive'],
     hasStatus: false,
     hasActions: true,
     isSponsors: true,
@@ -905,7 +919,7 @@ const tableSchemas = {
       { key: 'event_registration_email', label: 'Event Registration Email', sortable: true },
       { key: 'contact_email', label: 'Contact Form Email', sortable: true },
       { key: 'send_all_to_same', label: 'Send All to Same', sortable: true },
-      { key: 'global_email', label: 'Global Email (when send_all_to_same=true)', sortable: true },
+      { key: 'global_email', label: 'Global email (used when "send all to the same address" is on)', sortable: true },
       { key: 'candidate_signature', label: 'Candidate Application Signature', sortable: false },
       { key: 'venue_signature', label: 'Venue Partner Signature', sortable: false },
       { key: 'event_signature', label: 'Event Registration Signature', sortable: false },
@@ -984,6 +998,8 @@ const columnModal = document.getElementById('columnModal');
 const columnList = document.getElementById('columnList');
 const columnModalClose = document.getElementById('columnModalClose');
 const columnConfigBtn = document.getElementById('columnConfigBtn');
+const statsToggleBtn = document.getElementById('statsToggleBtn');
+let statsHidden = false;
 const pageTitle = document.getElementById('pageTitle');
 const posterPreview = document.getElementById('posterPreview');
 const createSponsorBtn = document.getElementById('createSponsorBtn');
@@ -1245,7 +1261,11 @@ async function loadData() {
   }
 
   // Show/hide create event button (always visible when on the Events tab, incl. sub-tabs)
-  createEventBtn.style.display = (currentTable === 'events' || currentTable === 'interested_parties' || currentTable === 'event_interest_subscriptions') ? 'inline-flex' : 'none';
+  createEventBtn.style.display = (currentTable === 'events') ? 'inline-flex' : 'none';
+  const toolbarEl = document.querySelector('.toolbar');
+  if (toolbarEl) toolbarEl.style.display = (currentTable === 'email_settings' || currentTable === 'admin_users') ? 'none' : '';
+  columnConfigBtn.style.display = (currentTable === 'email_settings') ? 'none' : '';
+  statsToggleBtn.style.display = (currentTable === 'email_settings' || currentTable === 'admin_users') ? 'none' : '';
   // Show/hide create sponsor button
   createSponsorBtn.style.display = currentTable === 'sponsors' ? 'inline-flex' : 'none';
   // Show/hide create user button
@@ -1342,12 +1362,36 @@ async function loadEmailSettings() {
   }
 }
 
+function statusLabel(status) {
+  const s = status === 'undecided' ? 'pending' : String(status || '');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function fmtDateTime(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (isNaN(d)) return String(v);
+  return d.toLocaleString('en-ZA', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
+
+// Accept 'sponsor.co.za' or 'https://sponsor.co.za'; return a clean https URL or null when it is not a website
+function cleanWebsiteUrl(v) {
+  v = String(v || '').trim();
+  if (!v) return '';
+  if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+  try {
+    const u = new URL(v);
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname)) return null;
+    return u.href;
+  } catch (e) { return null; }
+}
+
 function updateFilters(schema) {
   statusFilter.innerHTML = '<option value="">All Statuses</option>';
   schema.statusOptions.forEach(status => {
     const opt = document.createElement('option');
     opt.value = status;
-    opt.textContent = status.charAt(0).toUpperCase() + status.slice(1);
+    opt.textContent = statusLabel(status);
     statusFilter.appendChild(opt);
   });
 
@@ -1374,13 +1418,13 @@ function updateStats() {
     statsGrid.style.display = 'none';
     return;
   }
-  statsGrid.style.display = 'grid';
+  statsGrid.style.display = statsHidden ? 'none' : 'grid';
 
   if (currentTable === 'applications') {
     statCards[0].querySelector('h3').textContent = stats.total;
     statCards[0].querySelector('p').textContent = 'Total';
     statCards[1].querySelector('h3').textContent = stats.undecided;
-    statCards[1].querySelector('p').textContent = 'Undecided';
+    statCards[1].querySelector('p').textContent = 'Pending';
     statCards[2].querySelector('h3').textContent = stats.approved;
     statCards[2].querySelector('p').textContent = 'Approved';
     statCards[3].querySelector('h3').textContent = stats.declined;
@@ -1445,7 +1489,7 @@ function renderTable() {
 
   // Status filter
   const statusVal = statusFilter.value;
-  if (statusVal) filtered = filtered.filter(r => (r.status || 'undecided') === statusVal);
+  if (statusVal) filtered = filtered.filter(r => (currentTable === 'sponsors' ? (r.is_active ? 'active' : 'inactive') : (r.status || 'undecided')) === statusVal);
 
   // Search
   const searchVal = searchInput.value.toLowerCase();
@@ -1483,6 +1527,11 @@ function renderTable() {
   renderTableHeaders(schema, visibleCols);
 
   // Render rows
+  if (!filtered.length) {
+    renderTableHeaders(schema, visibleCols);
+    tableBody.innerHTML = `<tr><td colspan="100%" style="text-align:center;padding:2.5rem;color:#888;">${(searchVal || statusVal) ? 'No results match your search or filter.' : 'Nothing here yet.'}</td></tr>`;
+    return;
+  }
   tableBody.innerHTML = filtered.map(record => {
     const status = record.status || 'undecided';
     const date = record.created_at ? new Date(record.created_at).toLocaleDateString() : 'N/A';
@@ -1519,7 +1568,7 @@ function renderTable() {
                       eventCache?.find(e => e.id === value);
         cellsHtml += `<td class="event-col">${event?.name || value}</td>`;
       } else if (colKey === 'status') {
-        cellsHtml += `<td><span class="status-badge status-${status}">${status}</span></td>`;
+        cellsHtml += `<td><span class="status-badge status-${status}">${statusLabel(status)}</span></td>`;
       } else if (colKey === 'role') {
         const isOwner = record.email === 'elihsa@gmail.com' || record.role === 'owner';
         const canChange = (currentUserRole === 'owner' || currentUserRole === 'admin') && !isOwner;
@@ -1533,6 +1582,8 @@ function renderTable() {
         }
       } else if (colKey === 'created_at') {
         cellsHtml += `<td class="date-col">${date}</td>`;
+      } else if (/_at$/.test(colKey)) {
+        cellsHtml += value ? `<td class="date-col">${fmtDateTime(value)}</td>` : '<td class="empty-cell">Never</td>';
       } else {
         cellsHtml += `<td>${value || '<span class="empty-cell">—</span>'}</td>`;
       }
@@ -1544,7 +1595,11 @@ function renderTable() {
       if (schema.isAdminUsers) {
         // Admin user management: show Remove button only
         actionsHtml = '<div class="action-btns">';
-        actionsHtml += `<button class="action-btn btn-delete" onclick="deleteUserHandler('${record.id}', '${record.email}')">Remove</button>`;
+        const isOwnerRow = record.email === 'elihsa@gmail.com' || record.role === 'owner';
+        const isSelfRow = record.email === sessionStorage.getItem('userEmail');
+        if (isOwnerRow) actionsHtml += '<span class="empty-cell">Owner</span>';
+        else if (isSelfRow) actionsHtml += '<span class="empty-cell">You</span>';
+        else actionsHtml += `<button class="action-btn btn-delete" onclick="deleteUserHandler('${record.id}', '${record.email}')">Remove</button>`;
         actionsHtml += '</div>';
       } else if (schema.isSponsors) {
         // Sponsors: View + Edit + Delete
@@ -2300,6 +2355,11 @@ editForm.addEventListener('submit', async (e) => {
 
   // Convert sponsor checkbox to boolean
   if (currentTable === 'sponsors') {
+    if (updates.website_url) {
+      const clean = cleanWebsiteUrl(updates.website_url);
+      if (!clean) { alert('Please enter a valid website address, for example https://sponsor.co.za'); return; }
+      updates.website_url = clean;
+    }
     if ('is_active' in updates) updates.is_active = updates.is_active === 'on' || updates.is_active === true;
     else updates.is_active = false;
   }
@@ -2331,7 +2391,7 @@ editForm.addEventListener('submit', async (e) => {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer admin-session'
+      'Authorization': 'Bearer ' + (await getAccessToken())
     },
     body: JSON.stringify({
       action: 'updateRecord',
@@ -2442,6 +2502,12 @@ sponsorCreationForm.addEventListener('submit', async (e) => {
 
   if (data.is_active === 'on') data.is_active = true;
   else data.is_active = false;
+
+  if (data.website_url) {
+    const clean = cleanWebsiteUrl(data.website_url);
+    if (!clean) { alert('Please enter a valid website address, for example https://sponsor.co.za'); return; }
+    data.website_url = clean;
+  }
 
   try {
     const { data: inserted, error } = await supabase
@@ -2606,7 +2672,7 @@ async function changeUserRole(userId, newRole) {
   try {
     const response = await fetch('/api/admin', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer admin-session' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (await getAccessToken()) },
       body: JSON.stringify({ action: 'updateUser', id: userId, role: newRole })
     });
     const result = await response.json();
@@ -2627,7 +2693,7 @@ async function updateStatus(id, newStatus) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer admin-session'
+      'Authorization': 'Bearer ' + (await getAccessToken())
     },
     body: JSON.stringify({
       action: 'updateStatus',
@@ -2654,7 +2720,7 @@ async function deleteEvent(id) {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Authorization': 'Bearer admin-session'
+      'Authorization': 'Bearer ' + (await getAccessToken())
     },
     body: JSON.stringify({
       action: 'deleteRecord',
@@ -2674,6 +2740,12 @@ async function deleteEvent(id) {
 }
 
 // Column Configuration
+statsToggleBtn.addEventListener('click', () => {
+  statsHidden = !statsHidden;
+  statsGrid.style.display = statsHidden ? 'none' : 'grid';
+  statsToggleBtn.textContent = statsHidden ? '📊 Show Stats' : '📊 Stats';
+});
+
 columnConfigBtn.addEventListener('click', () => {
   columnModal.classList.add('show');
 });
@@ -2815,7 +2887,7 @@ async function loadBulkEmailEvents() {
   try {
     const response = await fetch('/api/admin', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer admin-session' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (await getAccessToken()) },
       body: JSON.stringify({ action: 'getEventFilter', table: 'interested_parties' })
     });
     const result = await response.json();
@@ -3000,7 +3072,7 @@ sendBulkEmailBtn.addEventListener('click', async () => {
   try {
     const response = await fetch('/api/admin', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer admin-session' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (await getAccessToken()) },
       body: JSON.stringify({ action: 'sendBulkEmail', eventId, subject, message, recipientIds })
     });
     
