@@ -331,7 +331,17 @@
 </nav>
 
 <!-- LOGIN VIEW -->
-<div id="loginView" class="login-container" style="display: block">
+<div id="authLoading" style="text-align:center; padding:160px 20px; color:var(--muted);">
+  <div style="width:34px; height:34px; margin:0 auto 14px; border:3px solid var(--gold-dark); border-top-color:var(--gold); border-radius:50%; animation:authspin .9s linear infinite;"></div>
+  <p>Loading&hellip;</p>
+</div>
+<style>@keyframes authspin { to { transform: rotate(360deg); } }</style>
+<script>/* If the main script never starts (blocked CDN, offline), show the login form after 8s instead of spinning forever. */
+setTimeout(function () {
+  var l = document.getElementById('authLoading'), v = document.getElementById('loginView');
+  if (l && l.style.display !== 'none' && v && v.style.display === 'none') { l.style.display = 'none'; v.style.display = 'block'; }
+}, 8000);</script>
+<div id="loginView" class="login-container" style="display: none">
   <h2>Admin Login</h2>
   <p>Sign in to manage all data</p>
   <form id="loginForm">
@@ -736,6 +746,7 @@ try {
   // Show login form immediately on init failure
   const loginView = document.getElementById('loginView');
   const dashboardView = document.getElementById('dashboardView');
+  const al = document.getElementById('authLoading'); if (al) al.style.display = 'none';
   if (loginView) loginView.style.display = 'block';
   if (dashboardView) dashboardView.style.display = 'none';
 }
@@ -1202,12 +1213,14 @@ logoutBtn.addEventListener('click', async () => {
 });
 
 function showLogin() {
+  const al = document.getElementById('authLoading'); if (al) al.style.display = 'none';
   loginView.style.display = 'block';
   dashboardView.style.display = 'none';
   logoutBtn.style.display = 'none';
 }
 
 function showDashboard() {
+  const al = document.getElementById('authLoading'); if (al) al.style.display = 'none';
   loginView.style.display = 'none';
   dashboardView.style.display = 'block';
   logoutBtn.style.display = 'block';
@@ -2871,7 +2884,8 @@ checkSession();
 setTimeout(() => {
   const loginView = document.getElementById('loginView');
   const dashboardView = document.getElementById('dashboardView');
-  if (loginView && loginView.style.display === 'none' && dashboardView && dashboardView.style.display === 'none') {
+  const al = document.getElementById('authLoading');
+  if (loginView && loginView.style.display === 'none' && dashboardView && dashboardView.style.display === 'none' && !(al && al.style.display !== 'none')) {
     loginView.style.display = 'block';
     dashboardView.style.display = 'none';
   }

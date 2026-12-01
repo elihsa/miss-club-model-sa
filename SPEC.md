@@ -12,6 +12,7 @@
 
 ## Change log (latest first)
 
+- **2026-12-01 16:00 SAST, admin loading state.** `/admin` no longer flashes the login form for a signed-in admin: the page starts with a neutral spinner (`#authLoading`), and `showLogin()` / `showDashboard()` replace it once the session check finishes. A plain script shows the login form after 8s if the main script never starts.
 - **2026-12-01 15:45 SAST, sponsor delete button.** `deleteSponsor` and `modalDeleteSponsor` were never exposed on `window` (the admin script is a module), so the Delete button did nothing at all. Both are now exposed.
 - **2026-12-01 15:35 SAST, sponsor delete.** Deleting a sponsor did nothing in the dashboard: it deleted straight from the browser with the public key, which the database refuses. It now goes through `/api/admin` `deleteRecord` with the admin session token, like the other tables.
 - **2026-12-01 15:20 SAST, sponsor website field.** The Add Sponsor website input was `type=url`, so the browser rejected bare domains like `sponsor.co.za` before our normaliser ran. It is now a text input with a URL keyboard; `cleanWebsiteUrl` (client) and the server check turn it into `https://...`.
