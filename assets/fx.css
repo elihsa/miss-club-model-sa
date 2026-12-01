@@ -36,19 +36,20 @@ body::before {
 .spotlight-section, .metrics-bar, .newsletter-section, .sponsors-section,
 .event-card, .spotlight-card, .candidate-card, .contact-card, .sponsor-item,
 .form-section, .venue-form-container, .venue-intro, .about-text .vision-box,
-.events-toolbar select, .filter-btn:not(.active), .countdown-value {
+.events-toolbar select, .filter-btn:not(.active), .countdown-value,
+.profile-card {
   background-color: transparent !important;
   background-image: none;
 }
 .metrics-bar, .newsletter-section, .sponsors-section { border-color: rgba(201,168,76,.18); }
 .event-card, .spotlight-card, .candidate-card, .contact-card, .sponsor-item,
-.form-section, .venue-form-container, .venue-intro {
+.form-section, .venue-form-container, .venue-intro, .profile-card {
   border: 1px solid rgba(201,168,76,.28);
   backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 /* Pointer spotlight on panes */
 .event-card, .spotlight-card, .candidate-card, .contact-card, .sponsor-item,
-.form-section, .venue-form-container, .venue-intro {
+.form-section, .venue-form-container, .venue-intro, .profile-card {
   background-image: radial-gradient(380px circle at var(--cx,50%) var(--cy,50%), rgba(240,216,120,.09), transparent 45%) !important;
 }
 /* Fields keep a faint dark tint so typing stays readable */
