@@ -26,12 +26,14 @@ function handler(req, res) {
   return res.status(405).json({ error: 'Method not allowed' });
 }
 
-// Public candidate list for the site's candidate gallery and Spotlight.
-// Only display fields are returned. Applicant PII (dob, email, phone,
-// address, ID-style and emergency-contact fields, file metadata) stays
-// server-side; the signed-in admin dashboard reads full records through
-// Supabase directly.
-const PUBLIC_FIELDS = 'id, full_name, city, province, event_id, event_name, status, platform, essay, headshot_url, created_at';
+// Public candidate list for the site's candidate gallery, Spotlight and the
+// public candidate profile page (/candidate?id=...). Only display fields are
+// returned: identity, location, pageant profile (platform, essay, occupation,
+// education, height, talent, public Instagram handle) and publicity photos.
+// Applicant PII (dob, email, phone, address, emergency-contact fields, intro
+// video and file metadata) stays server-side; the signed-in admin dashboard
+// reads full records through Supabase directly.
+const PUBLIC_FIELDS = 'id, full_name, city, province, event_id, event_name, status, platform, essay, occupation, education, height, talent, instagram, headshot_url, fullbody_url, created_at';
 
 async function getCandidates(req, res) {
   try {

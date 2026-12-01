@@ -533,6 +533,10 @@
   .candidate-info { padding: 24px; }
   .candidate-card h4 { color: var(--gold); margin-bottom: 6px; font-size: 1.1rem; }
   .candidate-card .location { color: #888; font-size: 0.9rem; }
+  a.candidate-card { text-decoration: none; color: inherit; display: block; cursor: pointer; }
+  a.candidate-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .candidate-card .view-profile { display: inline-block; margin-top: 10px; color: var(--gold-light); font-size: 0.82rem; letter-spacing: 0.6px; text-transform: uppercase; }
+  .candidate-card:hover .view-profile { color: var(--gold); }
   .candidate-card .event-badge {
     display: inline-block; margin-top: 10px; padding: 4px 12px;
     background: rgba(201,168,76,0.15); color: var(--gold-light);
@@ -1863,6 +1867,25 @@ function filterCandidatesByEvent(eventId) {
   renderCandidates(eventId);
 }
 
+// Escape applicant-supplied text before it goes anywhere near innerHTML.
+function escapeHtml(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+// Only https image URLs are allowed into <img src>; anything else falls back
+// to the local placeholder.
+function safeImageUrl(u) {
+  if (!u || typeof u !== 'string') return null;
+  try {
+    const url = new URL(u, window.location.origin);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 function renderCandidates(eventId) {
   const grid = document.getElementById('candidateGrid');
   if (!grid || !allCandidates) return;
@@ -1879,15 +1902,20 @@ function renderCandidates(eventId) {
 
   grid.innerHTML = filtered.map(c => {
     const event = allEvents.find(e => e.id === c.event_id);
+    const name = escapeHtml(c.full_name || 'Candidate');
+    const location = escapeHtml([c.city, c.province].filter(Boolean).join(', '));
+    const photo = safeImageUrl(c.headshot_url) || 'assets/photos/women_club_1.webp';
+    const profileHref = '/candidate?id=' + encodeURIComponent(c.id || '');
     return `
-      <article class="candidate-card">
-        <img class="candidate-photo" src="${c.headshot_url || 'assets/photos/women_club_1.webp'}" alt="${c.full_name || 'Candidate'}" loading="lazy">
+      <a class="candidate-card" href="${profileHref}" aria-label="View profile of ${name}">
+        <img class="candidate-photo" src="${photo}" alt="${name}" loading="lazy">
         <div class="candidate-info">
-          <h4>${c.full_name || 'Candidate'}</h4>
-          <p class="location">${c.city || ''}${c.city && c.province ? ', ' : ''}${c.province || ''}</p>
-          ${event ? `<span class="event-badge">${event.name}</span>` : ''}
+          <h4>${name}</h4>
+          <p class="location">${location}</p>
+          ${event ? `<span class="event-badge">${escapeHtml(event.name)}</span>` : ''}
+          <span class="view-profile">View profile &rarr;</span>
         </div>
-      </article>
+      </a>
     `;
   }).join('');
 }
@@ -1911,17 +1939,18 @@ function renderSpotlightCards(candidates) {
   grid.innerHTML = spotlight.map((c, index) => {
     const event = allEvents.find(e => e.id === c.event_id);
     const delayClass = index < 4 ? `reveal-delay-${index}` : '';
+    const photo = safeImageUrl(c.headshot_url) || 'assets/photos/women_club_1.webp';
     return `
       <article class="spotlight-card reveal ${delayClass}">
-        <img class="spotlight-image" src="${c.headshot_url || 'assets/photos/women_club_1.webp'}" alt="${c.full_name || 'Candidate'}" loading="lazy">
+        <img class="spotlight-image" src="${photo}" alt="${escapeHtml(c.full_name || 'Candidate')}" loading="lazy">
         <div class="spotlight-content">
-          <span class="spotlight-badge">${c.city || 'Finalist'}${c.province ? ', ' + c.province : ''}</span>
-          <h3>${c.full_name || 'Candidate'}</h3>
+          <span class="spotlight-badge">${escapeHtml(c.city || 'Finalist')}${c.province ? ', ' + escapeHtml(c.province) : ''}</span>
+          <h3>${escapeHtml(c.full_name || 'Candidate')}</h3>
           <div class="spotlight-meta">
-            ${event ? `<span>🏷️ ${event.name}</span>` : ''}
-            ${c.platform ? `<span>🎯 ${c.platform.substring(0, 30)}...</span>` : ''}
+            ${event ? `<span>🏷️ ${escapeHtml(event.name)}</span>` : ''}
+            ${c.platform ? `<span>🎯 ${escapeHtml(String(c.platform).substring(0, 30))}...</span>` : ''}
           </div>
-          <p>${c.essay ? c.essay.substring(0, 120) + '...' : 'A passionate advocate for change and empowerment.'}</p>
+          <p>${c.essay ? escapeHtml(String(c.essay).substring(0, 120)) + '...' : 'A passionate advocate for change and empowerment.'}</p>
           <a href="#apply" class="spotlight-cta" data-event="${c.event_id}">
             Learn More
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

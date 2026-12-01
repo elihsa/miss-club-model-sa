@@ -511,6 +511,21 @@ Site media is NOT part of the build problem: the repo holds only ~3 MB of site i
 
 ---
 
+## 15. Candidate Profile Pages (1 Dec 2026)
+
+**Request:** Eli (1 Dec 2026, WhatsApp voice note): each candidate in the Candidates section should be clickable, opening the information the candidate submitted when joining - "a way to get to know them better" - presented nicely.
+
+**What shipped:**
+- New public page `candidate.html` (clean URL `/candidate?id=<uuid>`). Reads the candidate `id` from the query string, fetches `/api/candidates`, and renders the matching profile client-side: headshot, name, city/province, event and talent badges, platform teaser, Instagram link (handle validated to `[A-Za-z0-9._]`, linked to instagram.com), full essay ("Get to know <first name>"), platform section, facts list (occupation, education, height, talent, location, event), full-length photo, and CTAs back to Candidates / Apply. Unknown or missing id shows a friendly not-found state. Same nav, vertical logo, footer, build stamp and fx visual layer as the other pages (`.profile-card` added to the fx pane/entrance selectors).
+- Candidate cards on the home page are now whole-card links to the profile (`<a class="candidate-card">`), with a "View profile" affordance and keyboard focus style.
+- `/api/candidates` `PUBLIC_FIELDS` extended with `occupation, education, height, talent, instagram, fullbody_url` so the profile page has the get-to-know-you fields. Still 12 Vercel functions (no new endpoint; Hobby limit untouched).
+
+**Public vs private (POPIA):** shown publicly - name, city, province, event, platform, essay, occupation, education, height, talent, Instagram handle, headshot and full-length photos (the pageant publicity material applicants submit for publication). Kept server-side - date of birth, email, phone, street address, emergency contacts, intro video and file metadata; the admin dashboard reads full records through Supabase as before. Eli was told this split in chat (1 Dec 2026) and can ask for more or less to be shown.
+
+**Security while in the area:** candidate and spotlight rendering on the home page previously interpolated applicant-supplied fields (name, essay, platform, photo URLs) into `innerHTML` unescaped - stored XSS via the application form. Both renderers now escape all applicant text and only allow `https:` image URLs; `candidate.html` renders exclusively through `textContent`/validated attributes.
+
+---
+
 *END OF SPECIFICATION DOCUMENT*
 *Updated with every major change. See `README.md` for functional user guide.*
 

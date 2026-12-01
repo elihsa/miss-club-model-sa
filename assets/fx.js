@@ -20,7 +20,7 @@
     var spot = document.createElement('div'); spot.className = 'mc-spot'; spot.setAttribute('aria-hidden', 'true');
     document.body.appendChild(spot);
     var root = document.documentElement.style;
-    var PANES = '.event-card, .spotlight-card, .candidate-card, .contact-card, .sponsor-item, .form-section, .venue-form-container, .venue-intro';
+    var PANES = '.event-card, .spotlight-card, .candidate-card, .contact-card, .sponsor-item, .form-section, .venue-form-container, .venue-intro, .profile-card';
     document.addEventListener('pointermove', function (e) {
       root.setProperty('--mx', e.clientX + 'px'); root.setProperty('--my', e.clientY + 'px');
       spot.classList.add('on');
@@ -32,7 +32,7 @@
 
   // Staggered entrance for cards. Content loads late (events, candidates, sponsors), so watch new nodes too.
   if ('IntersectionObserver' in window) {
-    var SEL = '.event-card, .candidate-card, .spotlight-card, .contact-card, .sponsor-item, .gallery-item';
+    var SEL = '.event-card, .candidate-card, .spotlight-card, .contact-card, .sponsor-item, .gallery-item, .profile-card';
     var seen = new WeakSet();
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) {
