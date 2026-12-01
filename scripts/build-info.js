@@ -24,11 +24,32 @@ function git(cmd) {
 }
 
 // Build number = number of commits on HEAD. Reproducible per commit.
+// Vercel clones shallowly (git then reports ~10), so on a shallow clone ask the
+// GitHub API for the real count of the deployed commit (public repo), and fall
+// back to build-counter.json (last known real count) if that fails.
 let buildNumber = 0;
 try {
   buildNumber = parseInt(execSync('git rev-list --count HEAD', { cwd: root }).toString().trim(), 10);
 } catch {
-  buildNumber = 0; // no git available — fall back to timestamp seconds
+  buildNumber = 0;
+}
+const isShallow = git('git rev-parse --is-shallow-repository') === 'true';
+if (isShallow || !buildNumber) {
+  let floor = 0;
+  try { floor = JSON.parse(fs.readFileSync(path.join(root, 'build-counter.json'), 'utf8')).build || 0; } catch {}
+  let apiCount = 0;
+  try {
+    const owner = process.env.VERCEL_GIT_REPO_OWNER || 'elihsa';
+    const slug = process.env.VERCEL_GIT_REPO_SLUG || 'miss-club-model-sa';
+    const sha = process.env.VERCEL_GIT_COMMIT_SHA || 'master';
+    const out = execSync(
+      `curl -sI --max-time 8 -H "User-Agent: build-info" "https://api.github.com/repos/${owner}/${slug}/commits?sha=${sha}&per_page=1"`,
+      { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }
+    ).toString();
+    const m = out.match(/page=(\d+)>; rel="last"/);
+    if (m) apiCount = parseInt(m[1], 10);
+  } catch {}
+  buildNumber = Math.max(apiCount, floor, buildNumber || 0);
 }
 if (!buildNumber) {
   buildNumber = Math.floor(Date.now() / 1000) % 1000000;
