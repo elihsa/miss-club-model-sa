@@ -1,0 +1,64 @@
+/* Miss Club SA polish layer (1 Dec 2026, Eli's voice note): pure black background,
+   all-gold flares, centred nav, equal-size buttons, one set of form/body font sizes.
+   Loaded after fx.css. To switch it off, remove the "MC-POLISH" link lines. */
+
+:root { --black: #000; --darker: #000; --dark: #070707; --font-button: 'Playfair Display', serif; }
+html, body { background: #000 !important; }
+
+/* Gold flares only (no rose / green tint), layered for a richer glow */
+body::before {
+  background:
+    radial-gradient(40vw 62vh at 0% 38%, rgba(214,174,70,.36), transparent 70%),
+    radial-gradient(38vw 60vh at 100% 64%, rgba(226,184,78,.30), transparent 70%),
+    radial-gradient(28vw 34vh at 92% 6%, rgba(240,205,110,.20), transparent 70%),
+    radial-gradient(34vw 30vh at 12% 96%, rgba(190,140,40,.22), transparent 70%),
+    radial-gradient(22vw 22vh at 50% 100%, rgba(240,205,110,.10), transparent 70%) !important;
+}
+.mc-progress { background: linear-gradient(90deg, var(--gold-dark), var(--gold-light), #fff3c4) !important; }
+.mc-spot { background: radial-gradient(420px circle at var(--mx,50%) var(--my,50%), rgba(240,205,110,.10), transparent 60%) !important; }
+
+/* Nav: full width, content centred (the 72px side gutter pushed it right) */
+body { padding-left: 0 !important; }
+nav {
+  left: 0 !important; width: 100% !important; box-sizing: border-box;
+  background: rgba(0,0,0,.62) !important;
+  padding-left: max(40px, calc((100% - 1400px) / 2)) !important;
+  padding-right: max(40px, calc((100% - 1400px) / 2)) !important;
+}
+@media (max-width: 1200px) {
+  nav { padding-left: 20px !important; padding-right: 20px !important; }
+  nav ul { background: #000 !important; }
+}
+/* Vertical side logo only where it fits beside the centred content */
+@media (max-width: 1699px) { .vertical-logo { display: none !important; } }
+
+/* One button size everywhere (Register / Apply / Tell Me More / outline) */
+.btn, .btn-secondary, .btn-outline {
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
+  box-sizing: border-box; min-height: 48px; padding: 12px 28px !important;
+  font-family: var(--font-button) !important; font-size: .95rem !important; font-weight: 600 !important;
+  line-height: 1.2; border-radius: 8px !important; border-width: 2px !important; border-style: solid !important;
+  text-decoration: none;
+}
+.btn-secondary { border-color: var(--gold-dark) !important; }
+.btn-secondary:hover { border-color: var(--gold) !important; }
+.event-actions { display: grid !important; grid-template-columns: 1fr 1fr; gap: 12px !important; }
+.event-actions .btn, .event-actions .btn-secondary { width: 100%; }
+@media (max-width: 420px) { .event-actions { grid-template-columns: 1fr; } }
+
+/* One set of form and chrome font sizes */
+label, .form-group label, .modal-form .form-group label { font-size: .9rem !important; }
+input, select, textarea, .form-group input, .form-group select, .form-group textarea {
+  font-family: var(--font-body) !important; font-size: .95rem !important;
+}
+nav a { font-size: .9rem !important; }
+footer, footer p, footer a { font-size: .9rem; }
+.event-card p, .candidate-card p { font-size: .95rem; }
+.event-meta { font-size: .9rem !important; }
+
+/* Equal buttons: same height, no wrapping */
+.event-actions { align-items: stretch !important; }
+.event-card .event-actions .btn, .event-card .event-actions .btn-secondary, .event-actions .btn, .event-actions .btn-secondary {
+  height: 48px; min-height: 48px; padding: 0 14px !important; white-space: nowrap; align-self: stretch !important;
+  font-size: .95rem !important; width: 100%;
+}
