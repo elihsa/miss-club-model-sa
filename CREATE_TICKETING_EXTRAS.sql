@@ -464,3 +464,10 @@ begin
     )
   );
 end $$;
+
+-- 15. Admin dashboard reads these tables with the signed-in admin session;
+-- mirror the ticketing RLS pattern (authenticated = admin users).
+create policy "Authenticated manage promo codes" on public.promo_codes
+  for all to authenticated using (true) with check (true);
+create policy "Authenticated manage ticket waitlist" on public.ticket_waitlist
+  for all to authenticated using (true) with check (true);
