@@ -390,15 +390,16 @@ end $$;
 -- 12. Waitlist entries to notify when a tier frees up (returns and marks them).
 create or replace function take_waitlist_notifications(p_tier_id uuid) returns jsonb
 language plpgsql security definer set search_path = public as $$
+declare
+  v jsonb;
 begin
-  return (
-    with due as (
-      update ticket_waitlist set notified_at = now()
-      where tier_id = p_tier_id and notified_at is null
-      returning name, email
-    )
-    select coalesce(jsonb_agg(row_to_json(due)), '[]'::jsonb) from due
-  );
+  with due as (
+    update ticket_waitlist set notified_at = now()
+    where tier_id = p_tier_id and notified_at is null
+    returning name, email
+  )
+  select coalesce(jsonb_agg(row_to_json(due)), '[]'::jsonb) into v from due;
+  return v;
 end $$;
 
 -- 13. POPIA retention: anonymise buyer PII on orders whose event ended more
