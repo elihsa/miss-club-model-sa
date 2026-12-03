@@ -335,6 +335,7 @@
 <link rel="stylesheet" href="/assets/fx.css?v=20261201b"> <!-- MC-FX -->
 <link rel="stylesheet" href="/assets/polish.css?v=20261201f"> <!-- MC-POLISH -->
 <script src="/assets/fx.js?v=20261201a" defer></script> <!-- MC-FX -->
+<script src="/qrcode.min.js" defer></script> <!-- QR codes for tickets -->
 </head>
 <body>
 
@@ -563,7 +564,9 @@
       <p class="modal-intro">Your order reference is:</p>
       <div class="ticket-success-ref" id="ticketOrderRef"></div>
       <div class="ticket-summary" id="ticketDoneSummary"></div>
-      <p class="modal-intro">A confirmation email is on its way to you. Show your reference at the door.</p>
+      <p class="modal-intro" style="margin-top:14px;">Your ticket codes (one per ticket, each valid for one entry):</p>
+      <div id="ticketCodeList" style="display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin:10px 0;"></div>
+      <p class="modal-intro">A confirmation email with these codes is on its way to you. Show a code or its QR at the door. Screenshot this page to keep them. To cancel, visit <a href="/manage.html" style="color:var(--gold);">Manage my tickets</a>.</p>
       <button type="button" class="form-submit modal-form" id="ticketDoneBtn" style="width:100%; padding:16px; font-size:1rem; background:var(--gold); color:var(--black); border:2px solid var(--gold); border-radius:8px; font-weight:600; font-family:'Playfair Display',serif; cursor:pointer;">Done</button>
     </div>
   </div>
@@ -979,7 +982,7 @@ async function handleTellMeMoreSubmit(form) {
 // TICKET PURCHASE FLOW
 // Tiers -> buyer details -> review & simulated pay -> confirmation.
 // ============================================
-const ticketState = { event: null, selections: {}, buyer: null };
+const ticketState = { event: null, selections: {}, buyer: null, idempotencyKey: null };
 
 function formatRandCents(cents) {
   return 'R ' + (cents / 100).toFixed(2);
@@ -991,6 +994,10 @@ function showTicketStep(stepId) {
 }
 
 function openTicketModal(eventId) {
+  // One idempotency key per modal session: if the buyer double-clicks or the
+  // request is retried, the server returns the original order instead of
+  // charging/creating a duplicate.
+  ticketState.idempotencyKey = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2));
   const event = allEvents.find(e => e.id === eventId);
   if (!event) return;
   ticketState.event = event;
@@ -1145,7 +1152,8 @@ function setupTicketModal() {
           event_id: ticketState.event.id,
           ...ticketState.buyer,
           items: selectedItems(),
-          terms_accepted: true
+          terms_accepted: true,
+          idempotency_key: ticketState.idempotencyKey
         })
       });
       const result = await response.json();
@@ -1154,6 +1162,7 @@ function setupTicketModal() {
       }
       document.getElementById('ticketOrderRef').textContent = result.order.reference;
       document.getElementById('ticketDoneSummary').innerHTML = buildSummaryHtml();
+      renderTicketCodes(result.order.tickets || []);
       showTicketStep('ticketStepDone');
       // Refresh sold counts so repeated opens show correct availability.
       loadEvents().then(renderEvents);
@@ -1171,6 +1180,36 @@ function setupTicketModal() {
       btn.textContent = 'Confirm Order';
     }
   });
+
+// Render one card per issued ticket: its unguessable code plus a QR that
+// encodes the public verification URL door staff can scan.
+function renderTicketCodes(tickets) {
+  const list = document.getElementById('ticketCodeList');
+  list.innerHTML = '';
+  tickets.forEach(t => {
+    const url = 'https://missclubmodel.vercel.app/ticket.html?c=' + encodeURIComponent(t.code);
+    const card = document.createElement('div');
+    card.style.cssText = 'background:var(--black,#0a0a0a); border:1px solid var(--gold,#c9a84c); border-radius:8px; padding:10px; text-align:center; width:150px;';
+    const qrDiv = document.createElement('div');
+    qrDiv.style.cssText = 'background:#fff; padding:6px; border-radius:4px; display:inline-block;';
+    card.appendChild(qrDiv);
+    const label = document.createElement('div');
+    label.style.cssText = 'margin-top:6px; font-size:0.8rem; color:var(--gold,#c9a84c); word-break:break-all;';
+    label.textContent = t.code;
+    card.appendChild(label);
+    const tier = document.createElement('div');
+    tier.style.cssText = 'font-size:0.75rem; color:#ccc;';
+    tier.textContent = t.tier;
+    card.appendChild(tier);
+    list.appendChild(card);
+    if (window.qrcode) {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      qrDiv.innerHTML = qr.createImgTag(3, 4);
+    }
+  });
+}
 
   document.getElementById('ticketDoneBtn').addEventListener('click', () => {
     closeTicketModal();

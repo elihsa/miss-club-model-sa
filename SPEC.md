@@ -12,6 +12,8 @@
 
 ## Change log (latest first)
 
+- **2026-12-03 16:30 SAST, ticketing hardening (Eli voice note).** Audit + hardening of the ticket workflow: one unique unguessable ticket code per seat (`tickets` table, `T-XXXXXXXXXXXX`, 72 bits of randomness) with a QR code shown on the confirmation screen and linked in the confirmation email; **venue capacity** is now asked at event creation (`events.venue_capacity`) and tier capacities are validated so they cannot exceed it (server-side on create and edit); purchases run in a single Postgres transaction (`purchase_tickets` RPC) that locks the event and tier rows, so concurrent buyers cannot oversell a tier; an idempotency key per checkout session prevents duplicate orders from double-clicks or retries; a fraud guard caps each email address at 10 paid tickets per event; buyers can look up and cancel their own order at `/manage.html` (full simulated refund up to 7 days before the event, enforced in `cancel_order`); door redemption via the admin **Door Check** sub-tab (enter or scan a code, first scan admits and marks the ticket used, second scan shows when it was used, cancelled/refunded tickets are rejected) and a public verification page `/ticket.html?c=CODE` that any QR scanner opens. Migration: `CREATE_TICKETING_HARDENING.sql`. Still simulated payments.
+
 - **2026-12-03 15:00 SAST, event ticketing with simulated payments (Eli voice note).** Events can now sell tickets: each event has any number of ticket tiers (name, price in Rand, optional capacity, optional description) managed from the admin event create/edit forms. Launched events with tiers show a **Buy Tickets** button beside Register Interest / Tell Me More on `/events.html` and on the homepage event cards (homepage links into `events.html?buy=<id>`). The purchase flow is tiers with quantity steppers -> buyer details -> review -> confirm; see Section 17 for the full design and the research it follows. **Payments are simulated** (no charge, orders stored as `payment_provider='simulated'`) until real payment keys are provided. New tables `ticket_tiers`, `ticket_orders`, `ticket_order_items` (`CREATE_TICKETING.sql`). New admin sub-tab **Ticket Orders** under Events (view orders, mark paid/refunded/cancelled, revenue stat). Confirmation + admin notification emails via Resend. No new serverless function: purchases route through `/api/submit?form=tickets` (12-function limit).
 
 - **2026-12-01 17:30 SAST, dropdown theme (Eli voice note).** Every form `<select>` on the public pages, admin and Site Builder is black with cream text and a gold-dark border (gold on focus); the open list is dark (`color-scheme: dark`, black options), hovered options are gold on black text, the selected option is dark gold with a light gold label. Block at the end of `assets/polish.css` and `assets/admin-polish.css`. Native popups are drawn by the browser/OS, so hover colours can vary slightly on iOS/Android pickers. Revert: delete the 'Dropdowns (selects)' block in both files.
@@ -626,17 +628,23 @@ Researched patterns (Quicket help centre "Set ticket prices", Howler event pages
 2. **Step 1 - Tickets:** tier list with description, price, availability, quantity steppers, live total.
 3. **Step 2 - Details:** full name, email (required), phone (optional), terms checkbox (required, POPIA).
 4. **Step 3 - Review & Pay:** order summary + simulated-payment notice + Confirm.
-5. **Step 4 - Confirmation:** order reference, summary; buyer confirmation email and admin notification email via Resend.
+5. **Step 4 - Confirmation:** order reference plus **one unique ticket code per seat** (`T-XXXXXXXXXXXX`, 72 bits random) each with a QR code; buyer confirmation email lists the codes with links; admin notification email via Resend.
 
 ### Payments: simulated until keys arrive
 
 No real payment gateway is connected. Every order is stored with `payment_provider = 'simulated'` and marked `paid` immediately; the review step tells the buyer no charge is made. The data model and flow are gateway-ready: replacing the simulated step with Paystack/iKhokha only changes the confirm step and adds a webhook to mark orders paid.
 
-### Capacity correctness
+### Hardening (3 Dec 2026, second voice note)
 
-Availability is checked against paid orders before insert; after insert the counts are re-checked and an order that tipped a tier over capacity is rolled back with a "just sold out" 409. Fully race-proof locking needs a database function; acceptable at dev-box scale, noted for launch.
+- **Unique ticket per seat.** Every purchased unit creates a `tickets` row with an unguessable code. The order reference only identifies the order; entry requires a ticket code.
+- **Venue capacity.** `events.venue_capacity` is asked at event creation. Server-side validation (create + edit) requires every tier to have a capacity when a venue capacity is set, and the sum of tier capacities may not exceed it.
+- **No overselling.** `purchase_tickets` RPC runs the whole purchase in one transaction: locks the event and tier rows, re-checks paid counts under the lock, then writes order + items + tickets. Concurrent purchases serialise on the locks.
+- **Duplicates / fraud.** The checkout generates an idempotency key per modal session (`ticket_orders.idempotency_key`, unique): retries and double-submits return the original order. One email address may hold at most 10 paid tickets per event.
+- **Buyer cancellation.** `/manage.html` (reference + email, both must match) shows the order and offers cancellation: full simulated refund up to 7 days before the event (`cancel_order` RPC), after which it asks the buyer to contact us. Cancellation marks the order `refunded` and voids its ticket codes; buyer + admin are emailed.
+- **Door redemption.** Admin **Door Check** sub-tab: enter or scan a code, `check_in_ticket` marks it used exactly once; a second scan shows "Already used at <time>"; cancelled/refunded tickets are rejected. Public `/ticket.html?c=CODE` (what the QR encodes) shows event, tier and valid/used/cancelled with no buyer PII.
 
 ### Admin
 
-- Event create/edit forms include the tier editor (name, price in Rand, capacity, description; removed tiers are deactivated to preserve order history).
+- Event create/edit forms include the venue-capacity field and the tier editor (name, price in Rand, capacity, description; removed tiers are deactivated to preserve order history).
 - **Ticket Orders** sub-tab (Events group): orders with buyer, tickets, total, payment provider, status; stats show total orders, paid count and simulated revenue; actions Mark Paid / Mark Refunded / Cancel Order (`/api/admin` `updateStatus`).
+- **Door Check** sub-tab (Events group): single-use ticket redemption via `/api/admin` `doorCheck`.

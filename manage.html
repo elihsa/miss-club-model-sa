@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Manage My Tickets - Miss Club Model SA</title>
+<style>
+  body { margin:0; min-height:100vh; background:#0a0a0a; color:#e8e3d8; font-family:Georgia,serif; display:flex; justify-content:center; padding:40px 16px; box-sizing:border-box; }
+  .wrap { max-width:520px; width:100%; }
+  h1 { color:#c9a84c; font-size:1.5rem; text-align:center; }
+  .card { border:1px solid #c9a84c; border-radius:12px; padding:24px; background:#111; margin-top:16px; }
+  label { display:block; margin:12px 0 4px; color:#c9a84c; font-size:0.9rem; }
+  input { width:100%; padding:10px; box-sizing:border-box; border-radius:6px; border:1px solid #555; background:#1a1a1a; color:#e8e3d8; font-family:inherit; }
+  button { margin-top:16px; width:100%; padding:14px; background:#c9a84c; color:#0a0a0a; border:none; border-radius:8px; font-family:inherit; font-weight:bold; font-size:1rem; cursor:pointer; }
+  button.danger { background:#5a2020; color:#e8e3d8; }
+  .msg { margin-top:12px; font-size:0.95rem; }
+  .msg.error { color:#e07d7d; }
+  .msg.ok { color:#7ddb7d; }
+  table { width:100%; border-collapse:collapse; margin:12px 0; }
+  td { padding:6px 4px; border-bottom:1px solid #333; font-size:0.95rem; }
+  .code { color:#c9a84c; word-break:break-all; }
+  .muted { color:#888; font-size:0.85rem; }
+  a { color:#c9a84c; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Manage My Tickets</h1>
+  <div class="card">
+    <p class="muted">Enter your order reference (MC-XXXXXX) and the email address you bought with. Both are in your confirmation email.</p>
+    <label for="ref">Order reference</label>
+    <input id="ref" placeholder="MC-XXXXXX" autocomplete="off">
+    <label for="email">Email address</label>
+    <input id="email" type="email" placeholder="you@email.com" autocomplete="email">
+    <button id="findBtn">Find my order</button>
+    <div class="msg" id="findMsg"></div>
+  </div>
+  <div class="card" id="orderCard" style="display:none;">
+    <div id="orderInfo"></div>
+    <div id="ticketList"></div>
+    <p class="muted">Cancellation policy: full refund up to 7 days before the event. Inside 7 days, please contact us.</p>
+    <button class="danger" id="cancelBtn">Cancel my order and refund</button>
+    <div class="msg" id="cancelMsg"></div>
+  </div>
+  <p style="text-align:center;"><a href="/">Back to Miss Club Model SA</a></p>
+</div>
+<script>
+const fmt = c => 'R ' + (c / 100).toFixed(2);
+let current = null;
+
+document.getElementById('findBtn').addEventListener('click', async () => {
+  const msg = document.getElementById('findMsg');
+  msg.className = 'msg'; msg.textContent = '';
+  const reference = document.getElementById('ref').value.trim();
+  const email = document.getElementById('email').value.trim();
+  try {
+    const res = await fetch('/api/submit?form=tickets', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'lookup', reference, email })
+    });
+    const r = await res.json();
+    if (!res.ok || r.status !== 'success') throw new Error(r.message || 'Order not found');
+    current = { reference, email, data: r };
+    const o = r.order;
+    document.getElementById('orderInfo').innerHTML =
+      '<h2 style="color:#c9a84c;font-size:1.1rem;margin:0;">Order ' + o.reference + '</h2>' +
+      '<p class="muted">' + (r.event.name || '') + ' · ' + (r.event.event_date || '') + ' · status: <strong>' + o.status + '</strong></p>' +
+      '<table>' + (o.items || []).map(i =>
+        '<tr><td>' + i.quantity + ' × ' + i.name + '</td><td style="text-align:right;">' + fmt(i.unit_price_cents * i.quantity) + '</td></tr>'
+      ).join('') + '<tr><td><strong>Total</strong></td><td style="text-align:right;"><strong>' + fmt(o.total_cents) + '</strong></td></tr></table>';
+    document.getElementById('ticketList').innerHTML = (r.tickets || []).map(t =>
+      '<div class="muted">Ticket <span class="code">' + t.code + '</span> (' + t.tier + ') - ' +
+      (t.status === 'issued' ? 'valid' : t.status === 'checked_in' ? 'used' : 'cancelled') + '</div>'
+    ).join('');
+    document.getElementById('orderCard').style.display = 'block';
+    document.getElementById('cancelBtn').style.display = o.status === 'paid' ? 'block' : 'none';
+  } catch (e) {
+    document.getElementById('orderCard').style.display = 'none';
+    msg.className = 'msg error'; msg.textContent = e.message;
+  }
+});
+
+document.getElementById('cancelBtn').addEventListener('click', async () => {
+  if (!current) return;
+  if (!confirm('Cancel order ' + current.reference + '? Your tickets will stop being valid and a (simulated) refund will be recorded.')) return;
+  const msg = document.getElementById('cancelMsg');
+  msg.className = 'msg'; msg.textContent = '';
+  try {
+    const res = await fetch('/api/submit?form=tickets', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'cancel', reference: current.reference, email: current.email })
+    });
+    const r = await res.json();
+    if (!res.ok || r.status !== 'success') throw new Error(r.message || 'Could not cancel');
+    msg.className = 'msg ok'; msg.textContent = r.message;
+    document.getElementById('cancelBtn').style.display = 'none';
+  } catch (e) {
+    msg.className = 'msg error'; msg.textContent = e.message;
+  }
+});
+</script>
+</body>
+</html>

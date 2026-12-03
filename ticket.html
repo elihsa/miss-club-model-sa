@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ticket - Miss Club Model SA</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#0a0a0a; color:#e8e3d8; font-family:Georgia,serif; }
+  .card { max-width:420px; width:90%; border:1px solid #c9a84c; border-radius:12px; padding:28px; text-align:center; background:#111; }
+  h1 { color:#c9a84c; font-size:1.4rem; margin:0 0 4px; }
+  .code { font-size:1.2rem; letter-spacing:1px; color:#c9a84c; word-break:break-all; margin:10px 0; }
+  .status { display:inline-block; padding:6px 16px; border-radius:20px; font-weight:bold; margin:12px 0; }
+  .status.issued { background:#1d3a1d; color:#7ddb7d; }
+  .status.checked_in { background:#3a2f1d; color:#e0b25f; }
+  .status.cancelled { background:#3a1d1d; color:#e07d7d; }
+  .meta { color:#aaa; font-size:0.95rem; line-height:1.6; }
+  .qr { background:#fff; display:inline-block; padding:10px; border-radius:8px; margin:12px 0; }
+  .err { color:#e07d7d; }
+  a { color:#c9a84c; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Miss Club Model SA</h1>
+  <div class="meta">Event ticket</div>
+  <div id="body"><p class="meta">Checking ticket…</p></div>
+  <p class="meta" style="margin-top:18px;"><a href="/">missclubmodel.vercel.app</a></p>
+</div>
+<script src="/qrcode.min.js"></script>
+<script>
+(async function () {
+  const el = document.getElementById('body');
+  const code = new URLSearchParams(location.search).get('c') || '';
+  if (!code) { el.innerHTML = '<p class="err">No ticket code in this link.</p>'; return; }
+  try {
+    const res = await fetch('/api/submit?form=tickets', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'ticket', code })
+    });
+    const t = await res.json();
+    if (!res.ok || t.status === 'error') {
+      el.innerHTML = '<p class="err">' + (t.message || 'Ticket not found') + '</p>';
+      return;
+    }
+    const label = t.status === 'issued' ? 'VALID - not yet used'
+      : t.status === 'checked_in' ? 'ALREADY USED' + (t.checked_in_at ? ' (' + new Date(t.checked_in_at).toLocaleString() + ')' : '')
+      : 'CANCELLED / REFUNDED';
+    el.innerHTML =
+      '<div class="code">' + t.code + '</div>' +
+      '<div class="meta"><strong>' + (t.event || '') + '</strong><br>' +
+      (t.event_date || '') + (t.event_time ? ' at ' + t.event_time : '') + '<br>' +
+      (t.location || '') + '<br>' + (t.tier || '') + '</div>' +
+      '<div class="status ' + t.status + '">' + label + '</div>' +
+      '<div class="qr" id="qr"></div>';
+    if (window.qrcode) {
+      const qr = window.qrcode(0, 'M');
+      qr.addData(location.href);
+      qr.make();
+      document.getElementById('qr').innerHTML = qr.createImgTag(4, 8);
+    }
+  } catch (e) {
+    el.innerHTML = '<p class="err">Could not verify this ticket right now. Please try again.</p>';
+  }
+})();
+</script>
+</body>
+</html>

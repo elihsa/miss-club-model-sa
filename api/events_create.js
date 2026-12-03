@@ -48,6 +48,8 @@ async function handler(req, res) {
 }
 
 function buildEventData(body) {
+  const venueCapacity = body.venue_capacity === '' || body.venue_capacity === undefined || body.venue_capacity === null
+    ? null : Math.floor(Number(body.venue_capacity));
   return {
     name: body.name || 'Untitled Event',
     event_date: body.date || body.event_date || new Date().toISOString().split('T')[0],
@@ -56,6 +58,7 @@ function buildEventData(body) {
     description: body.description,
     status: body.status || 'pending',
     poster_url: body.poster_url,
+    venue_capacity: Number.isFinite(venueCapacity) ? venueCapacity : null,
     created_at: new Date().toISOString()
   };
 }
@@ -163,7 +166,7 @@ async function insertEvent(eventData, res, tiers = []) {
     if (tiers.length) {
       try {
         const { syncTiers } = require('../lib/ticketTiers');
-        const result = await syncTiers(supabase, data.id, tiers);
+        const result = await syncTiers(supabase, data.id, tiers, eventData.venue_capacity);
         if (result.error) {
           await supabase.from('events').delete().eq('id', data.id);
           return res.status(400).json({ status: 'error', message: result.error });

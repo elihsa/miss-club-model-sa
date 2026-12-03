@@ -105,6 +105,9 @@ async function handler(req, res) {
       if (action === 'getRecord') {
         return getRecord(req, res, table, id);
       }
+      if (action === 'doorCheck') {
+        return doorCheck(req, res, req.body);
+      }
       return res.status(400).json({ error: 'Invalid action' });
     case 'DELETE':
       if (action === 'deleteUser') {
@@ -198,6 +201,22 @@ function cleanWebsiteUrl(v) {
   } catch (e) { return null; }
 }
 
+// Door redemption: mark one ticket used, exactly once. The RPC is atomic;
+// a second scan of the same code reports "already used" with its time.
+async function doorCheck(req, res, body) {
+  const code = String((body && body.code) || '').trim();
+  if (!code) return res.status(400).json({ error: 'Enter or scan a ticket code' });
+  const { data: result, error } = await supabase.rpc('check_in_ticket', { p_code: code });
+  if (error) {
+    console.error('doorCheck error:', error);
+    return res.status(500).json({ error: 'Check-in failed' });
+  }
+  if (!result || result.status === 'error') {
+    return res.status(404).json({ error: (result && result.message) || 'Ticket not found' });
+  }
+  return res.status(200).json({ status: 'success', result });
+}
+
 async function createRecord(req, res, table, data) {
   try {
     if (table !== 'sponsors' || !data || typeof data !== 'object') {
@@ -230,17 +249,37 @@ async function updateRecord(req, res, table, id, data) {
 
     // Event edits can carry a replacement ticket-tier set. Tiers live in their
     // own table: sync them here and strip the field from the events update.
+    // Tiers are validated against the event's venue capacity (the value being
+    // saved, or the existing one).
     let tierSyncResult = null;
     if (table === 'events' && Array.isArray(updateData.ticket_tiers)) {
       const tiers = updateData.ticket_tiers;
       delete updateData.ticket_tiers;
       const { syncTiers } = require('../lib/ticketTiers');
-      tierSyncResult = await syncTiers(supabase, id, tiers);
+      let venueCapacity = updateData.venue_capacity;
+      if (venueCapacity === undefined) {
+        const { data: ev } = await supabase.from('events').select('venue_capacity').eq('id', id).single();
+        venueCapacity = ev ? ev.venue_capacity : null;
+      }
+      tierSyncResult = await syncTiers(supabase, id, tiers, venueCapacity);
       if (tierSyncResult && tierSyncResult.error) {
         return res.status(400).json({ error: tierSyncResult.error });
       }
     } else if (updateData.ticket_tiers !== undefined) {
       delete updateData.ticket_tiers;
+    }
+    // Lowering the venue capacity below what the existing tiers total is not allowed.
+    if (table === 'events' && updateData.venue_capacity !== undefined && updateData.venue_capacity !== null && updateData.venue_capacity !== '') {
+      const { data: activeTiers } = await supabase
+        .from('ticket_tiers').select('capacity').eq('event_id', id).eq('is_active', true);
+      const total = (activeTiers || []).reduce((s, t) => s + (t.capacity || 0), 0);
+      const hasUncapped = (activeTiers || []).some(t => t.capacity === null || t.capacity === undefined);
+      if (hasUncapped) {
+        return res.status(400).json({ error: 'Every ticket tier needs a capacity before a venue capacity can be set' });
+      }
+      if (total > Math.floor(Number(updateData.venue_capacity))) {
+        return res.status(400).json({ error: `The ticket tiers total ${total} tickets, more than the venue capacity of ${updateData.venue_capacity}` });
+      }
     }
     if (table === 'sponsors' && updateData.website_url) {
       const clean = cleanWebsiteUrl(updateData.website_url);
