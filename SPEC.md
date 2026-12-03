@@ -12,6 +12,8 @@
 
 ## Change log (latest first)
 
+- **2026-12-03 15:00 SAST, event ticketing with simulated payments (Eli voice note).** Events can now sell tickets: each event has any number of ticket tiers (name, price in Rand, optional capacity, optional description) managed from the admin event create/edit forms. Launched events with tiers show a **Buy Tickets** button beside Register Interest / Tell Me More on `/events.html` and on the homepage event cards (homepage links into `events.html?buy=<id>`). The purchase flow is tiers with quantity steppers -> buyer details -> review -> confirm; see Section 17 for the full design and the research it follows. **Payments are simulated** (no charge, orders stored as `payment_provider='simulated'`) until real payment keys are provided. New tables `ticket_tiers`, `ticket_orders`, `ticket_order_items` (`CREATE_TICKETING.sql`). New admin sub-tab **Ticket Orders** under Events (view orders, mark paid/refunded/cancelled, revenue stat). Confirmation + admin notification emails via Resend. No new serverless function: purchases route through `/api/submit?form=tickets` (12-function limit).
+
 - **2026-12-01 17:30 SAST, dropdown theme (Eli voice note).** Every form `<select>` on the public pages, admin and Site Builder is black with cream text and a gold-dark border (gold on focus); the open list is dark (`color-scheme: dark`, black options), hovered options are gold on black text, the selected option is dark gold with a light gold label. Block at the end of `assets/polish.css` and `assets/admin-polish.css`. Native popups are drawn by the browser/OS, so hover colours can vary slightly on iOS/Android pickers. Revert: delete the 'Dropdowns (selects)' block in both files.
 - **2026-12-01 16:15 SAST, portraits for the pending applicants (Eli).** The four undecided applicants (Kayla Naidoo, Refilwe Molefe, Sarah Louw, Ilse Venter) had drawn placeholder avatars (`assets/demo/p13` to `p16`); the declined applicant (Jodie Marais) reused p13. All five now have their own fictional AI-generated portraits from the same free generator (Pollinations, no account), watermark cropped, modest high-neck tops: p13 Indian, p14 Black, p15 white, p16 white, p17 coloured. Files are `assets/demo/p13..p17-head|full.webp`; Jodie now points to p17. Demo data only: no real people, replace before launch. Confirmed by Eli: Information Officer is Kiyano Schoonraad (privacy page already says so); kiyanoschoonraad98@gmail.com stays Admin; tester account stays Admin.
 - **2026-12-01 16:00 SAST, admin loading state.** `/admin` no longer flashes the login form for a signed-in admin: the page starts with a neutral spinner (`#authLoading`), and `showLogin()` / `showDashboard()` replace it once the session check finishes. A plain script shows the login form after 8s if the main script never starts.
@@ -243,6 +245,54 @@ Site sponsors, managed from the Admin dashboard "Sponsors" tab.
 
 ---
 
+### Table: `ticket_tiers`
+Ticket types per event (General, VIP, ...), managed in the admin event create/edit forms.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` (PK) | |
+| `event_id` | `uuid` (FK → `events.id`) | Cascade delete |
+| `name` | `text` (NOT NULL) | e.g. `General`, `VIP` |
+| `description` | `text` | Shown under the tier name |
+| `price_cents` | `int` (NOT NULL) | Price in cents (admin UI enters Rand) |
+| `capacity` | `int` | NULL = unlimited; sold-out enforced against paid orders |
+| `display_order` | `int` | Sort order in the purchase modal |
+| `is_active` | `boolean` | Default true; removed tiers are deactivated, never deleted |
+| `created_at` | `timestamptz` | |
+
+RLS: `authenticated` full access (admin dashboard). No `anon` policy — the public site reads tiers through `/api/events?include=tiers` (service key).
+
+### Table: `ticket_orders`
+One row per purchase.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` (PK) | |
+| `reference` | `text` (unique) | `MC-XXXXXX`, shown to the buyer |
+| `event_id` | `uuid` (FK → `events.id`) | |
+| `buyer_name` / `buyer_email` / `buyer_phone` | `text` | name/email required |
+| `items` | `jsonb` | Display snapshot: `[{tier_id, name, quantity, unit_price_cents}]` |
+| `total_cents` | `int` | |
+| `status` | `text` | `paid` / `cancelled` / `refunded` |
+| `payment_provider` | `text` | `simulated` until a real gateway is connected |
+| `terms_accepted` | `boolean` | Required at purchase |
+| `created_at` | `timestamptz` | |
+
+### Table: `ticket_order_items`
+Relational rows per purchased tier, used for capacity counts.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | `uuid` (PK) | |
+| `order_id` | `uuid` (FK → `ticket_orders.id`) | Cascade delete |
+| `tier_id` | `uuid` (FK → `ticket_tiers.id`) | |
+| `quantity` | `int` (>0) | |
+| `unit_price_cents` | `int` | Price at purchase time |
+
+RLS on both order tables: `authenticated` SELECT only (admin dashboard). Purchases and status changes go through the service key (`/api/submit?form=tickets`, `/api/admin`); the public has no direct access.
+
+---
+
 ## 5. Supabase Storage
 
 | Bucket | Purpose | Public? | Max File Size | Allowed MIME Types |
@@ -263,13 +313,14 @@ All under `/api/` (Vercel serverless functions).
 | Endpoint | Method | Auth | Description |
 |---|---|---|---|
 | `/api/submit` | `POST` | Public | Candidate application (uploads files + inserts record) |
+| `/api/submit?form=tickets` | `POST` | Public | Ticket purchase: validates tiers/capacity, creates order (simulated payment), sends confirmation + admin emails |
 | `/api/organizers` | `POST` | Public | Venue partner submission |
 | `/api/interested_parties` | `POST` | Public | Event registration |
 | `/api/subscribe` | `POST` | Public | Newsletter signup |
 | `/api/contact` | `POST` | Public | Contact form: emails the Email Settings contact address |
 | `/api/upload` | `POST` | Public | Generic file upload to Supabase Storage |
-| `/api/events` | `GET`, `POST`, `PUT`, `DELETE` | Service key | Event CRUD. `?admin=true` includes `pending` events |
-| `/api/events_create` | `POST` | Service key | Alternative event creation endpoint |
+| `/api/events` | `GET`, `POST`, `PUT`, `DELETE` | Service key | Event CRUD. `?admin=true` includes `pending` events. `?include=tiers` attaches `ticket_tiers` with paid `sold` counts (public: active tiers only; admin: all) |
+| `/api/events_create` | `POST` | Service key | Alternative event creation endpoint. Accepts `ticket_tiers: [{name, price, capacity?, description?}]` (price in Rand) created with the event |
 | `/api/admin` | `POST` | Service key | Admin operations (`updateStatus`, `updateRecord`, `deleteRecord`, `sendBulkEmail`, `getEventFilter`) |
 | `/api/settings` | `GET` (public), `POST`/`PUT` (admin session) | Service key | Get/update site settings (email config, signatures, site name) and design tokens (`?key=design_tokens`) |
 | `/api/cms` | `GET` | Public | Fetch CMS content from published Google Sheet CSV |
@@ -280,7 +331,7 @@ All under `/api/` (Vercel serverless functions).
 ```json
 {
   "action": "updateStatus|updateRecord|deleteRecord|sendBulkEmail|getEventFilter",
-  "table": "applications|events|interested_parties|event_organizers|event_interest_subscriptions",
+  "table": "applications|events|interested_parties|event_organizers|event_interest_subscriptions|ticket_orders",
   "id": "<uuid>",
   "status": "<status>",
   "data": { ...fields... }
@@ -294,7 +345,7 @@ All under `/api/` (Vercel serverless functions).
 | File | URL | Purpose |
 |---|---|---|
 | `index.html` | `/` | Hero, about, gallery, events preview (each event has **Apply for this Event** + **Tell Me More** buttons), candidate application form, venue partner form, newsletter signup, **Our Sponsors** |
-| `events.html` | `/events.html` | Event listings, event detail modals, registration/waitlist forms |
+| `events.html` | `/events.html` | Event listings, event detail modals, registration/waitlist forms, **ticket purchase flow** (`?buy=<eventId>` opens the ticket modal directly) |
 | `admin.html` | `/admin.html` | Full admin dashboard (analytics, candidates, venues, events, registrations, interest, email settings, **user management**, media, style builder) |
 | `terms.html` | `/terms.html` | Terms & Conditions legal page |
 | `privacy.html` | `/privacy.html` | Privacy Policy (POPIA compliant) |
@@ -328,7 +379,8 @@ The admin panel (`/admin.html`) provides the following management views:
 | Candidate Applications | Review and approve/decline candidate submissions | View, Approve, Decline, Delete |
 | Event Registrations | Manage event attendee waitlist/registrations | Approve, Decline, Delete |
 | Venue Partners | Review venue partnership proposals | View, Approve, Decline, Delete |
-| Events | Create, edit, and launch events | Create Event, Edit, Delete |
+| Events | Create, edit, and launch events + manage ticket tiers | Create Event, Edit, Delete, ticket tiers (name/price/capacity) |
+| Ticket Orders | View ticket purchases, revenue stat, payment status | Mark Paid, Mark Refunded, Cancel Order |
 | Event Interest List | Manage bulk email subscriptions for events | Bulk Email |
 | Sponsors | Manage site sponsors (logos + details) shown on homepage "Our Sponsors" | Add, View, Edit, Delete |
 
@@ -553,3 +605,38 @@ Site media is NOT part of the build problem: the repo holds only ~3 MB of site i
 *END OF SPECIFICATION DOCUMENT*
 *Updated with every major change. See `README.md` for functional user guide.*
 
+---
+
+## 17. Event Ticketing (3 Dec 2026)
+
+Requested by Eli (voice note, 3 Dec 2026): sell tickets per event from the event section, with price tiers (VIP, General, and more) set when the event is created, plus a full purchase workflow.
+
+### Design (what comparable sites do, and what we adopted)
+
+Researched patterns (Quicket help centre "Set ticket prices", Howler event pages, Eventbrite ticket classes):
+
+- **Ticket types per event, each with its own price.** Quicket: "Set a price for each paid ticket type ... Early Bird, General Admission, VIP, Adult, Child". Eventbrite calls these ticket classes. → `ticket_tiers` per event, free name + price, unlimited tiers.
+- **Quantity stepper per type.** Howler shows each ticket type with a price and plus/minus quantity. → the purchase modal has −/+ steppers per tier (max 10 per tier per order).
+- **Optional capacity per type with sold-out states.** → `capacity` column; blank = unlimited; "Sold out" / "N left" shown; enforced server-side against paid orders.
+- **One checkout flow: select tickets → your details → review → pay → confirmation with order reference.** → four-step modal on `/events.html`, confirmation email with the `MC-XXXXXX` reference.
+
+### Flow
+
+1. Event cards (homepage + `/events.html`) show **Buy Tickets** when the launched event has at least one active tier. Homepage links to `events.html?buy=<eventId>`, which auto-opens the ticket modal.
+2. **Step 1 - Tickets:** tier list with description, price, availability, quantity steppers, live total.
+3. **Step 2 - Details:** full name, email (required), phone (optional), terms checkbox (required, POPIA).
+4. **Step 3 - Review & Pay:** order summary + simulated-payment notice + Confirm.
+5. **Step 4 - Confirmation:** order reference, summary; buyer confirmation email and admin notification email via Resend.
+
+### Payments: simulated until keys arrive
+
+No real payment gateway is connected. Every order is stored with `payment_provider = 'simulated'` and marked `paid` immediately; the review step tells the buyer no charge is made. The data model and flow are gateway-ready: replacing the simulated step with Paystack/iKhokha only changes the confirm step and adds a webhook to mark orders paid.
+
+### Capacity correctness
+
+Availability is checked against paid orders before insert; after insert the counts are re-checked and an order that tipped a tier over capacity is rolled back with a "just sold out" 409. Fully race-proof locking needs a database function; acceptable at dev-box scale, noted for launch.
+
+### Admin
+
+- Event create/edit forms include the tier editor (name, price in Rand, capacity, description; removed tiers are deactivated to preserve order history).
+- **Ticket Orders** sub-tab (Events group): orders with buyer, tickets, total, payment provider, status; stats show total orders, paid count and simulated revenue; actions Mark Paid / Mark Refunded / Cancel Order (`/api/admin` `updateStatus`).

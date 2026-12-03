@@ -59,6 +59,36 @@ async function getEvents(req, res) {
 
     const { data, error } = await query;
 
+    // Attach active ticket tiers (+ paid sold counts) when requested, so the
+    // public events pages can render Buy Tickets without extra round-trips.
+    // Admins (?admin=true&include=tiers) also get inactive tiers for editing.
+    if (!error && req.query.include === 'tiers' && Array.isArray(data) && data.length) {
+      try {
+        const { soldCounts } = require('../lib/ticketTiers');
+        const eventIds = data.map(e => e.id);
+        let tierQuery = supabase
+          .from('ticket_tiers')
+          .select('*')
+          .in('event_id', eventIds)
+          .order('display_order', { ascending: true })
+          .order('price_cents', { ascending: true });
+        if (!isAdmin) tierQuery = tierQuery.eq('is_active', true);
+        const { data: tiers, error: tierErr } = await tierQuery;
+        if (tierErr) throw tierErr;
+        const sold = await soldCounts(supabase, (tiers || []).map(t => t.id));
+        const byEvent = {};
+        (tiers || []).forEach(t => {
+          t.sold = sold[t.id] || 0;
+          (byEvent[t.event_id] = byEvent[t.event_id] || []).push(t);
+        });
+        data.forEach(e => { e.ticket_tiers = byEvent[e.id] || []; });
+      } catch (tierEx) {
+        // Ticketing tables not created yet: degrade gracefully, no tiers.
+        console.warn('include=tiers failed:', tierEx.message);
+        data.forEach(e => { e.ticket_tiers = []; });
+      }
+    }
+
     if (error) {
       // If status column doesn't exist, retry without filter
       if (error.message && error.message.includes('status')) {

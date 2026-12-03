@@ -65,7 +65,9 @@ async function createFromJson(req, res) {
     let raw = '';
     for await (const chunk of req) raw += chunk;
     const body = raw ? JSON.parse(raw) : {};
-    return await insertEvent(body, res);
+    // Ticket tiers travel with the event payload but are not events columns.
+    const tiers = Array.isArray(body.ticket_tiers) ? body.ticket_tiers : [];
+    return await insertEvent(buildEventData(body), res, tiers);
   } catch (err) {
     console.error('JSON parse error:', err);
     return res.status(400).json({ status: 'error', message: 'Invalid JSON body' });
@@ -136,7 +138,7 @@ function createFromMultipart(req, res) {
   req.pipe(busboy);
 }
 
-async function insertEvent(eventData, res) {
+async function insertEvent(eventData, res, tiers = []) {
   try {
     const { data, error } = await supabase
       .from('events')
@@ -154,6 +156,22 @@ async function insertEvent(eventData, res) {
         return res.status(201).json({ status: 'success', data: d });
       }
       throw error;
+    }
+
+    // Create the event's ticket tiers (General / VIP / ...). A tier failure
+    // rolls the event back so we never leave a half-created event.
+    if (tiers.length) {
+      try {
+        const { syncTiers } = require('../lib/ticketTiers');
+        const result = await syncTiers(supabase, data.id, tiers);
+        if (result.error) {
+          await supabase.from('events').delete().eq('id', data.id);
+          return res.status(400).json({ status: 'error', message: result.error });
+        }
+      } catch (tierErr) {
+        await supabase.from('events').delete().eq('id', data.id);
+        throw tierErr;
+      }
     }
 
     return res.status(201).json({ status: 'success', data });

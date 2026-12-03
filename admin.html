@@ -144,6 +144,9 @@
   .status-undecided { background: var(--orange); color: var(--black); }
   .status-approved { background: var(--green); color: var(--black); }
   .status-declined { background: var(--red); color: var(--cream); }
+  .status-paid { background: var(--green); color: var(--black); }
+  .status-refunded { background: var(--red); color: var(--cream); }
+  .status-cancelled { background: #666; color: var(--cream); }
   .status-deleted { background: #555; color: #aaa; text-decoration: line-through; }
   .status-pending { background: var(--blue); color: var(--cream); }
   .role-badge { display: inline-block; padding: 3px 10px; border-radius: 14px; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; }
@@ -260,6 +263,15 @@
 
   /* EVENT CREATION MODAL */
   .event-form .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .tier-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; background: var(--black); border: 1px solid var(--gold-dark); border-radius: 8px; padding: 10px; }
+  .tier-row input { background: var(--dark); border: 1px solid var(--gold-dark); border-radius: 6px; color: var(--cream); padding: 8px 10px; font-family: inherit; font-size: 0.85rem; }
+  .tier-row input:focus { outline: none; border-color: var(--gold); }
+  .tier-row .tier-name { flex: 2; min-width: 120px; }
+  .tier-row .tier-price { flex: 1; min-width: 90px; }
+  .tier-row .tier-capacity { flex: 1; min-width: 90px; }
+  .tier-row .tier-desc { flex: 3; min-width: 160px; }
+  .tier-row .tier-remove { background: none; border: 1px solid var(--red); color: var(--red); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  .tier-row .tier-sold { color: var(--gold-light); font-size: 0.75rem; white-space: nowrap; }
   .event-form .form-group.full-width { grid-column: 1 / -1; }
 
   /* COLUMN SELECTOR MODAL */
@@ -390,6 +402,7 @@ setTimeout(function () {
     <button class="sub-tab-btn active" data-event-view="events">Events</button>
     <button class="sub-tab-btn" data-event-view="interested_parties">Event Registrations</button>
     <button class="sub-tab-btn" data-event-view="event_interest_subscriptions">Event Interest List</button>
+    <button class="sub-tab-btn" data-event-view="ticket_orders">Ticket Orders</button>
   </div>
 
   <!-- STATS -->
@@ -497,6 +510,12 @@ setTimeout(function () {
           <option value="launched">Launched (Live on site & in forms)</option>
         </select>
         <small style="color:#888; font-size:0.75rem;">Pending events are not visible on the public site or in submission forms.</small>
+      </div>
+      <div class="form-group full-width">
+        <label>Ticket Tiers</label>
+        <small style="color:#888; font-size:0.75rem; display:block; margin-bottom:8px;">Set the ticket types for this event (e.g. General, VIP) with a price in Rand and an optional capacity (blank = unlimited). Leave empty if the event has no ticket sales.</small>
+        <div id="createTierRows"></div>
+        <button type="button" class="btn-secondary" id="createAddTierBtn" style="margin-top:8px;">+ Add Ticket Tier</button>
       </div>
       <div class="modal-actions">
         <button type="button" class="modal-close" id="eventModalClose">Cancel</button>
@@ -892,6 +911,25 @@ const tableSchemas = {
     ],
     defaultColumns: ['name', 'event_date', 'location', 'status', 'poster_url', 'created_at'],
     statusOptions: ['pending', 'launched'],
+    hasStatus: true,
+    hasActions: true,
+  },
+  ticket_orders: {
+    title: 'Ticket Orders',
+    allColumns: [
+      { key: 'reference', label: 'Reference', required: true, sortable: true },
+      { key: 'buyer_name', label: 'Buyer', required: true, sortable: true },
+      { key: 'buyer_email', label: 'Email', sortable: true },
+      { key: 'buyer_phone', label: 'Phone', sortable: true },
+      { key: 'event_id', label: 'Event', sortable: true },
+      { key: 'items', label: 'Tickets', sortable: false },
+      { key: 'total_cents', label: 'Total', sortable: true },
+      { key: 'payment_provider', label: 'Payment', sortable: true },
+      { key: 'status', label: 'Status', sortable: true },
+      { key: 'created_at', label: 'Date', sortable: true },
+    ],
+    defaultColumns: ['reference', 'buyer_name', 'event_id', 'items', 'total_cents', 'status', 'created_at'],
+    statusOptions: ['paid', 'cancelled', 'refunded'],
     hasStatus: true,
     hasActions: true,
   },
@@ -1311,7 +1349,7 @@ async function loadData() {
   // Show/hide event sub-tabs (only visible under the Events main tab / its sub-views)
   const eventSubTabs = document.getElementById('eventSubTabs');
   if (eventSubTabs) {
-    const inEventsGroup = (currentTable === 'events' || currentTable === 'interested_parties' || currentTable === 'event_interest_subscriptions');
+    const inEventsGroup = (currentTable === 'events' || currentTable === 'interested_parties' || currentTable === 'event_interest_subscriptions' || currentTable === 'ticket_orders');
     eventSubTabs.style.display = inEventsGroup ? 'flex' : 'none';
   }
 
@@ -1489,6 +1527,17 @@ function updateStats() {
     statCards[1].style.display = 'none';
     statCards[2].style.display = 'none';
     statCards[3].style.display = 'none';
+  } else if (currentTable === 'ticket_orders') {
+    const paidCount = allRecords.filter(r => r.status === 'paid').length;
+    const revenue = allRecords.filter(r => r.status === 'paid').reduce((sum, r) => sum + (r.total_cents || 0), 0);
+    statCards[0].querySelector('h3').textContent = stats.total;
+    statCards[0].querySelector('p').textContent = 'Total Orders';
+    statCards[1].querySelector('h3').textContent = paidCount;
+    statCards[1].querySelector('p').textContent = 'Paid';
+    statCards[2].querySelector('h3').textContent = 'R ' + (revenue / 100).toFixed(2);
+    statCards[2].querySelector('p').textContent = 'Revenue (simulated)';
+    statCards[2].style.display = 'block';
+    statCards[3].style.display = 'none';
   } else if (currentTable === 'event_interest_subscriptions') {
     statCards[0].querySelector('h3').textContent = stats.total;
     statCards[0].querySelector('p').textContent = 'Total Subscriptions';
@@ -1531,7 +1580,7 @@ function renderTable() {
   const searchVal = searchInput.value.toLowerCase();
   if (searchVal) {
     filtered = filtered.filter(r =>
-      (r.full_name || r.name || '').toLowerCase().includes(searchVal) ||
+      (r.full_name || r.name || r.buyer_name || r.reference || '').toLowerCase().includes(searchVal) ||
       (r.email || '').toLowerCase().includes(searchVal) ||
       (r.platform || r.venue_name || r.location || r.description || '').toLowerCase().includes(searchVal)
     );
@@ -1616,6 +1665,13 @@ function renderTable() {
         } else {
           cellsHtml += `<td><span class=\"role-badge role-${record.role}\">${record.role}</span></td>`;
         }
+      } else if (colKey === 'items') {
+        const arr = Array.isArray(value) ? value : [];
+        cellsHtml += arr.length
+          ? `<td>${arr.map(i => `${i.quantity} × ${i.name || 'Ticket'}`).join('<br>')}</td>`
+          : '<td class="empty-cell">—</td>';
+      } else if (colKey === 'total_cents') {
+        cellsHtml += `<td>R ${((value || 0) / 100).toFixed(2)}</td>`;
       } else if (colKey === 'created_at') {
         cellsHtml += `<td class="date-col">${date}</td>`;
       } else if (/_at$/.test(colKey)) {
@@ -1664,6 +1720,17 @@ function renderTable() {
           // Events have Edit and Delete buttons only (no generic edit/approve/decline)
           actionsHtml += `<button class="action-btn btn-edit" onclick="editRecord('${recordId}')">Edit</button>`;
           actionsHtml += `<button class="action-btn btn-delete" onclick="deleteEvent('${recordId}')" ${status === 'launched' ? 'disabled title="Cannot delete launched event"' : ''}>Delete</button>`;
+        } else if (currentTable === 'ticket_orders') {
+          // Ticket orders: View + payment status buttons (no edit)
+          if (status !== 'refunded') {
+            actionsHtml += `<button class="action-btn btn-decline" onclick="updateStatus('${recordId}', 'refunded')" title="Mark Refunded">Refund</button>`;
+          }
+          if (status !== 'cancelled') {
+            actionsHtml += `<button class="action-btn btn-delete" onclick="updateStatus('${recordId}', 'cancelled')" title="Cancel Order">Cancel</button>`;
+          }
+          if (status !== 'paid') {
+            actionsHtml += `<button class="action-btn btn-approve" onclick="updateStatus('${recordId}', 'paid')" title="Mark Paid">Mark Paid</button>`;
+          }
         } else if (currentTable === 'interested_parties') {
           // Event registrations: View + status buttons only (no edit)
           actionsHtml += `<button class="action-btn btn-approve" onclick="updateStatus('${recordId}', 'approved')" ${status === 'approved' ? 'disabled' : ''}>Approve</button>`;
@@ -1983,6 +2050,35 @@ async function viewRecord(id) {
       <div class="detail-actions">
         <button class="action-btn btn-edit" onclick="modalEditRecord('${id}')">Edit</button>
         <button class="action-btn btn-delete" onclick="modalDeleteSponsor('${id}')">Delete</button>
+      </div>
+    `;
+  } else if (currentTable === 'ticket_orders') {
+    // Ticket order detail view
+    const event = eventCache.find(e => e.id === record.event_id);
+    const orderItems = Array.isArray(record.items) ? record.items : [];
+    const itemRows = orderItems.map(i =>
+      `<div class="detail-field"><label>${i.quantity} × ${i.name || 'Ticket'}</label><span>R ${(((i.unit_price_cents || 0) * (i.quantity || 1)) / 100).toFixed(2)}</span></div>`
+    ).join('');
+    const orderStatus = record.status || 'paid';
+    html = `
+      <div class="detail-header" style="flex-direction:column; align-items:center; text-align:center;">
+        <div class="detail-info" style="max-width:600px;">
+          <h3>Order ${record.reference || ''}</h3>
+          <div class="detail-email">${event?.name || record.event_id} · <span class="status-badge status-${orderStatus}">${orderStatus}</span></div>
+        </div>
+      </div>
+      <div class="detail-grid">
+        <div class="detail-field"><label>Buyer</label><span>${record.buyer_name || '—'}</span></div>
+        <div class="detail-field"><label>Email</label><span>${record.buyer_email || '—'}</span></div>
+        <div class="detail-field"><label>Phone</label><span>${record.buyer_phone || '—'}</span></div>
+        <div class="detail-field"><label>Placed</label><span>${record.created_at ? new Date(record.created_at).toLocaleString() : '—'}</span></div>
+        ${itemRows}
+        <div class="detail-field full-width"><label>Total</label><span><strong>R ${((record.total_cents || 0) / 100).toFixed(2)}</strong> (${record.payment_provider || 'simulated'} payment)</span></div>
+      </div>
+      <div class="detail-actions">
+        <button class="action-btn btn-approve" onclick="modalUpdateStatus('${record.id}', 'paid')" ${orderStatus === 'paid' ? 'disabled' : ''}>Mark Paid</button>
+        <button class="action-btn btn-decline" onclick="modalUpdateStatus('${record.id}', 'refunded')" ${orderStatus === 'refunded' ? 'disabled' : ''}>Mark Refunded</button>
+        <button class="action-btn btn-delete" onclick="modalUpdateStatus('${record.id}', 'cancelled')" ${orderStatus === 'cancelled' ? 'disabled' : ''}>Cancel Order</button>
       </div>
     `;
   } else {
@@ -2353,6 +2449,43 @@ function editRecord(id) {
   });
 
   editFormFields.innerHTML = fieldsHtml;
+
+  // Events: attach a ticket-tier editor under the generated fields. Tiers are
+  // loaded with sold counts via the admin events endpoint.
+  const oldTierBox = document.getElementById('editTierBox');
+  if (oldTierBox) oldTierBox.remove();
+  if (currentTable === 'events') {
+    const box = document.createElement('div');
+    box.className = 'form-group full-width';
+    box.id = 'editTierBox';
+    box.innerHTML = `
+      <label>Ticket Tiers</label>
+      <small style="color:#888; font-size:0.75rem; display:block; margin-bottom:8px;">Edit the ticket types for this event. Removing a tier here deactivates it; existing orders are kept.</small>
+      <div id="editTierRows"><p style="color:#888; font-size:0.85rem;">Loading tiers...</p></div>
+      <button type="button" class="btn-secondary" id="editAddTierBtn" style="margin-top:8px;">+ Add Ticket Tier</button>
+    `;
+    editFormFields.appendChild(box);
+    const rowsEl = box.querySelector('#editTierRows');
+    box.querySelector('#editAddTierBtn').addEventListener('click', () => {
+      if (rowsEl.querySelector('p')) rowsEl.innerHTML = '';
+      addTierRow(rowsEl);
+    });
+    (async () => {
+      try {
+        const token = await getAccessToken();
+        const resp = await fetch('/api/events?admin=true&include=tiers', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const eventsWithTiers = await resp.json();
+        const ev = (Array.isArray(eventsWithTiers) ? eventsWithTiers : []).find(e => e.id === record.id);
+        rowsEl.innerHTML = '';
+        (ev && Array.isArray(ev.ticket_tiers) ? ev.ticket_tiers : []).forEach(t => addTierRow(rowsEl, t));
+      } catch (tierErr) {
+        rowsEl.innerHTML = '<p style="color:#888; font-size:0.85rem;">Could not load ticket tiers.</p>';
+      }
+    })();
+  }
+
   editModal.classList.add('show');
 
   // Poster URL preview for edit form (events table)
@@ -2398,6 +2531,16 @@ editForm.addEventListener('submit', async (e) => {
     }
     if ('is_active' in updates) updates.is_active = updates.is_active === 'on' || updates.is_active === true;
     else updates.is_active = false;
+  }
+
+  // Events: collect ticket tiers into the update payload
+  if (currentTable === 'events') {
+    const tierBox = document.getElementById('editTierRows');
+    if (tierBox) {
+      const collected = collectTiers(tierBox);
+      if (collected.invalid) { alert(collected.invalid); return; }
+      updates.ticket_tiers = collected.tiers;
+    }
   }
 
   // Convert candidate checkboxes to booleans (absent from FormData when unchecked)
@@ -2450,6 +2593,7 @@ editForm.addEventListener('submit', async (e) => {
 // Create Event
 createEventBtn.addEventListener('click', () => {
   eventCreationForm.reset();
+  document.getElementById('createTierRows').innerHTML = '';
   posterPreview.innerHTML = '';
   eventModal.classList.add('show');
 });
@@ -2464,6 +2608,51 @@ eventCreationForm.poster_url.addEventListener('input', (e) => {
   posterPreview.innerHTML = url ? `<img src="${url}" alt="Poster preview" style="max-width:200px; max-height:120px; border-radius:6px; border:1px solid var(--gold-dark);">` : '';
 });
 
+// ============================================
+// TICKET TIER EDITOR (event create + edit)
+// Rows carry no name attributes so FormData never picks them up; they are
+// collected explicitly into a ticket_tiers array on submit.
+// ============================================
+function addTierRow(container, tier) {
+  const row = document.createElement('div');
+  row.className = 'tier-row';
+  if (tier && tier.id) row.dataset.tierId = tier.id;
+  const priceRands = tier && tier.price_cents !== undefined ? (tier.price_cents / 100).toFixed(2) : '';
+  row.innerHTML = `
+    <input type="text" class="tier-name" placeholder="Tier name (e.g. VIP)" value="${tier && tier.name ? String(tier.name).replace(/"/g, '&quot;') : ''}">
+    <input type="number" class="tier-price" placeholder="Price (R)" min="0" step="0.01" value="${priceRands}">
+    <input type="number" class="tier-capacity" placeholder="Capacity (blank = unlimited)" min="0" step="1" value="${tier && tier.capacity !== null && tier.capacity !== undefined ? tier.capacity : ''}">
+    <input type="text" class="tier-desc" placeholder="Description (optional)" value="${tier && tier.description ? String(tier.description).replace(/"/g, '&quot;') : ''}">
+    ${tier && typeof tier.sold === 'number' ? `<span class="tier-sold">${tier.sold} sold</span>` : ''}
+    <button type="button" class="tier-remove" title="Remove tier">✕</button>
+  `;
+  row.querySelector('.tier-remove').addEventListener('click', () => row.remove());
+  container.appendChild(row);
+}
+
+function collectTiers(container) {
+  const tiers = [];
+  let invalid = null;
+  container.querySelectorAll('.tier-row').forEach(row => {
+    const name = row.querySelector('.tier-name').value.trim();
+    const price = row.querySelector('.tier-price').value;
+    const capacity = row.querySelector('.tier-capacity').value;
+    const description = row.querySelector('.tier-desc').value.trim();
+    if (!name && !price && !capacity && !description) return; // fully blank row
+    if (!name) { invalid = 'Every ticket tier needs a name.'; return; }
+    const tier = { name, description };
+    if (row.dataset.tierId) tier.id = row.dataset.tierId;
+    tier.price = price === '' ? 0 : price;
+    if (capacity !== '') tier.capacity = capacity;
+    tiers.push(tier);
+  });
+  return { tiers, invalid };
+}
+
+// Create modal: tier rows
+const createTierRows = document.getElementById('createTierRows');
+document.getElementById('createAddTierBtn').addEventListener('click', () => addTierRow(createTierRows));
+
 eventCreationForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const formData = new FormData(eventCreationForm);
@@ -2473,6 +2662,12 @@ eventCreationForm.addEventListener('submit', async (e) => {
   Object.keys(data).forEach(key => {
     if (data[key] === '') delete data[key];
   });
+
+  // Collect ticket tiers (rows without a name are ignored client-side; the
+  // server validates the rest)
+  const collected = collectTiers(document.getElementById('createTierRows'));
+  if (collected.invalid) { alert(collected.invalid); return; }
+  if (collected.tiers.length) data.ticket_tiers = collected.tiers;
 
   // Route through the admin-guarded serverless endpoint: direct browser
   // inserts are blocked by row-level security on the events table.

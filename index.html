@@ -1689,7 +1689,7 @@ async function loadEventsForApplication() {
 // ============================================
 async function loadEventsForDisplay() {
   try {
-    const response = await fetch('/api/events');
+    const response = await fetch('/api/events?include=tiers');
     const events = await response.json();
     allEvents = events || [];
     renderEvents(allEvents);
@@ -1745,7 +1745,8 @@ function renderEvents(events) {
         </div>
         <p>${escapeHtml(event.description || 'Event details coming soon.')}</p>
         <div class="event-actions" style="display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;">
-          <a href="#apply" class="btn" data-event="${escapeHtml(event.id)}">Apply for this Event</a>
+          ${(event.ticket_tiers && event.ticket_tiers.length) ? `<a href="events.html?buy=${escapeHtml(event.id)}" class="btn">Buy Tickets</a>` : ''}
+          <a href="#apply" class="btn${(event.ticket_tiers && event.ticket_tiers.length) ? ' btn-secondary' : ''}" data-event="${escapeHtml(event.id)}">Apply for this Event</a>
           <button class="btn btn-secondary" data-event-id="${escapeHtml(event.id)}" data-event-name="${escapeHtml(event.name || '')}">Tell Me More</button>
         </div>
       </div>

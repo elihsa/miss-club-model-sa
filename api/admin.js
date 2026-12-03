@@ -130,7 +130,8 @@ async function updateStatus(req, res, table, id, newStatus) {
       'interested_parties': ['pending', 'approved', 'declined', 'confirmed', 'cancelled', 'deleted'],
       'event_interest_subscriptions': ['active', 'unsubscribed'],
       'events': ['pending', 'launched'],
-      'sponsors': ['active', 'inactive']
+      'sponsors': ['active', 'inactive'],
+      'ticket_orders': ['paid', 'cancelled', 'refunded']
     };
 
     if (!allowedStatuses[table] || !allowedStatuses[table].includes(newStatus)) {
@@ -226,6 +227,21 @@ async function updateRecord(req, res, table, id, data) {
 
     // Remove fields that shouldn't be updated
     const { created_at, updated_at, ...updateData } = data;
+
+    // Event edits can carry a replacement ticket-tier set. Tiers live in their
+    // own table: sync them here and strip the field from the events update.
+    let tierSyncResult = null;
+    if (table === 'events' && Array.isArray(updateData.ticket_tiers)) {
+      const tiers = updateData.ticket_tiers;
+      delete updateData.ticket_tiers;
+      const { syncTiers } = require('../lib/ticketTiers');
+      tierSyncResult = await syncTiers(supabase, id, tiers);
+      if (tierSyncResult && tierSyncResult.error) {
+        return res.status(400).json({ error: tierSyncResult.error });
+      }
+    } else if (updateData.ticket_tiers !== undefined) {
+      delete updateData.ticket_tiers;
+    }
     if (table === 'sponsors' && updateData.website_url) {
       const clean = cleanWebsiteUrl(updateData.website_url);
       if (!clean) return res.status(400).json({ error: 'Please enter a valid website address, for example https://sponsor.co.za' });

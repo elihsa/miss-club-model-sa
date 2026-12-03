@@ -59,6 +59,8 @@ const { EMAIL_FROM } = require('../lib/emailFrom');
 function handler(req, res) {
   // /api/contact is rewritten here (vercel.json) to stay under the 12 function limit.
   if (req.query && req.query.form === 'contact') return require('../lib/contactHandler')(req, res);
+  // Ticket purchases share this function to stay under the 12-function limit.
+  if (req.query && req.query.form === 'tickets') return require('../lib/ticketsHandler')(req, res);
   setCors(req, res);
 
   if (req.method === 'OPTIONS') {
