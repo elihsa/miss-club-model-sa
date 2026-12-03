@@ -6,7 +6,7 @@
 <title>Manage My Tickets - Miss Club Model SA</title>
 <style>
   body { margin:0; min-height:100vh; background:#0a0a0a; color:#e8e3d8; font-family:Georgia,serif; display:flex; justify-content:center; padding:40px 16px; box-sizing:border-box; }
-  .wrap { max-width:520px; width:100%; }
+  .wrap { max-width:560px; width:100%; }
   h1 { color:#c9a84c; font-size:1.5rem; text-align:center; }
   .card { border:1px solid #c9a84c; border-radius:12px; padding:24px; background:#111; margin-top:16px; }
   label { display:block; margin:12px 0 4px; color:#c9a84c; font-size:0.9rem; }
@@ -21,6 +21,14 @@
   .code { color:#c9a84c; word-break:break-all; }
   .muted { color:#888; font-size:0.85rem; }
   a { color:#c9a84c; }
+  .ticket-row { border:1px solid #333; border-radius:8px; padding:12px; margin:10px 0; }
+  .ticket-row .actions { margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; }
+  .ticket-row .actions button { width:auto; margin:0; padding:8px 12px; font-size:0.85rem; }
+  .status-badge { font-size:0.8rem; padding:2px 8px; border-radius:10px; border:1px solid #555; color:#aaa; }
+  .status-badge.issued { color:#7ddb7d; border-color:#7ddb7d; }
+  .transfer-form { display:none; margin-top:8px; gap:6px; flex-wrap:wrap; }
+  .transfer-form input { flex:1; min-width:130px; padding:8px; }
+  .transfer-form button { width:auto; margin:0; padding:8px 12px; font-size:0.85rem; }
 </style>
 </head>
 <body>
@@ -38,8 +46,8 @@
   <div class="card" id="orderCard" style="display:none;">
     <div id="orderInfo"></div>
     <div id="ticketList"></div>
-    <p class="muted">Cancellation policy: full refund up to 7 days before the event. Inside 7 days, please contact us.</p>
-    <button class="danger" id="cancelBtn">Cancel my order and refund</button>
+    <p class="muted">Cancellation policy: full refund up to 7 days before the event. Inside 7 days, please contact us. You can cancel a single ticket or the whole order, and you can transfer a ticket to someone else at any time before it is used.</p>
+    <button class="danger" id="cancelBtn">Cancel the whole order and refund</button>
     <div class="msg" id="cancelMsg"></div>
   </div>
   <p style="text-align:center;"><a href="/">Back to Miss Club Model SA</a></p>
@@ -48,33 +56,124 @@
 const fmt = c => 'R ' + (c / 100).toFixed(2);
 let current = null;
 
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function post(body) {
+  const res = await fetch('/api/submit?form=tickets', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const r = await res.json();
+  if (!res.ok || r.status !== 'success') throw new Error(r.message || 'Something went wrong');
+  return r;
+}
+
+async function refresh() {
+  if (!current) return;
+  const r = await post({ action: 'lookup', reference: current.reference, email: current.email });
+  current.data = r;
+  renderOrder();
+}
+
+function renderOrder() {
+  const o = current.data.order;
+  const tickets = o.tickets || [];
+  document.getElementById('orderInfo').innerHTML =
+    '<h2 style="color:#c9a84c;font-size:1.1rem;margin:0;">Order ' + esc(o.reference) + '</h2>' +
+    '<p class="muted">' + esc(o.event_name || '') + ' &middot; ' + esc(o.event_date || '') +
+    (o.event_time ? ' at ' + esc(o.event_time) : '') + ' &middot; status: <strong>' + esc(o.status) + '</strong></p>' +
+    '<table>' + (o.items || []).map(i =>
+      '<tr><td>' + i.quantity + ' × ' + esc(i.name) + '</td><td style="text-align:right;">' + fmt(i.unit_price_cents * i.quantity) + '</td></tr>'
+    ).join('') + '<tr><td><strong>Total paid</strong></td><td style="text-align:right;"><strong>' + fmt(o.total_cents) + '</strong></td></tr>' +
+    (o.refunded_cents > 0 ? '<tr><td>Refunded so far</td><td style="text-align:right;">' + fmt(o.refunded_cents) + '</td></tr>' : '') +
+    '</table>';
+
+  const list = document.getElementById('ticketList');
+  list.innerHTML = '';
+  tickets.forEach(t => {
+    const row = document.createElement('div');
+    row.className = 'ticket-row';
+    const statusLabel = t.status === 'issued' ? 'valid' : t.status === 'checked_in' ? 'used at the door' : 'cancelled';
+    row.innerHTML =
+      '<div><span class="code">' + esc(t.code) + '</span> (' + esc(t.tier) + ') ' +
+      '<span class="status-badge ' + (t.status === 'issued' ? 'issued' : '') + '">' + statusLabel + '</span></div>' +
+      '<div class="muted">Attendee: ' + esc(t.attendee || o.buyer_name || 'guest') + '</div>';
+    if (t.status === 'issued' && o.status === 'paid') {
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const cancelOne = document.createElement('button');
+      cancelOne.className = 'danger';
+      cancelOne.textContent = 'Cancel this ticket';
+      cancelOne.addEventListener('click', () => cancelTicket(t.code));
+      const transferBtn = document.createElement('button');
+      transferBtn.textContent = 'Transfer';
+      actions.appendChild(cancelOne);
+      actions.appendChild(transferBtn);
+      row.appendChild(actions);
+
+      const form = document.createElement('div');
+      form.className = 'transfer-form';
+      form.innerHTML =
+        '<input placeholder="New attendee name" class="t-name">' +
+        '<input type="email" placeholder="Their email address" class="t-email">' +
+        '<button type="button" class="t-go">Send</button>';
+      const tMsg = document.createElement('div');
+      tMsg.className = 'msg';
+      transferBtn.addEventListener('click', () => {
+        form.style.display = form.style.display === 'none' || !form.style.display ? 'flex' : 'none';
+      });
+      form.querySelector('.t-go').addEventListener('click', async () => {
+        tMsg.className = 'msg'; tMsg.textContent = '';
+        try {
+          const r = await post({
+            action: 'transfer',
+            reference: current.reference, email: current.email, code: t.code,
+            new_name: form.querySelector('.t-name').value.trim(),
+            new_email: form.querySelector('.t-email').value.trim()
+          });
+          tMsg.className = 'msg ok'; tMsg.textContent = r.message;
+          await refresh();
+        } catch (e) {
+          tMsg.className = 'msg error'; tMsg.textContent = e.message;
+        }
+      });
+      row.appendChild(form);
+      row.appendChild(tMsg);
+    }
+    list.appendChild(row);
+  });
+
+  document.getElementById('orderCard').style.display = 'block';
+  const anyValid = tickets.some(t => t.status === 'issued');
+  document.getElementById('cancelBtn').style.display = (o.status === 'paid' && anyValid) ? 'block' : 'none';
+}
+
+async function cancelTicket(code) {
+  if (!confirm('Cancel ticket ' + code + '? It will stop being valid and a (simulated) refund for that ticket will be recorded.')) return;
+  const msg = document.getElementById('cancelMsg');
+  msg.className = 'msg'; msg.textContent = '';
+  try {
+    const r = await post({ action: 'cancel', reference: current.reference, email: current.email, code });
+    msg.className = 'msg ok'; msg.textContent = r.message;
+    await refresh();
+  } catch (e) {
+    msg.className = 'msg error'; msg.textContent = e.message;
+  }
+}
+
 document.getElementById('findBtn').addEventListener('click', async () => {
   const msg = document.getElementById('findMsg');
   msg.className = 'msg'; msg.textContent = '';
   const reference = document.getElementById('ref').value.trim();
   const email = document.getElementById('email').value.trim();
   try {
-    const res = await fetch('/api/submit?form=tickets', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'lookup', reference, email })
-    });
-    const r = await res.json();
-    if (!res.ok || r.status !== 'success') throw new Error(r.message || 'Order not found');
-    current = { reference, email, data: r };
-    const o = r.order;
-    document.getElementById('orderInfo').innerHTML =
-      '<h2 style="color:#c9a84c;font-size:1.1rem;margin:0;">Order ' + o.reference + '</h2>' +
-      '<p class="muted">' + (r.event.name || '') + ' · ' + (r.event.event_date || '') + ' · status: <strong>' + o.status + '</strong></p>' +
-      '<table>' + (o.items || []).map(i =>
-        '<tr><td>' + i.quantity + ' × ' + i.name + '</td><td style="text-align:right;">' + fmt(i.unit_price_cents * i.quantity) + '</td></tr>'
-      ).join('') + '<tr><td><strong>Total</strong></td><td style="text-align:right;"><strong>' + fmt(o.total_cents) + '</strong></td></tr></table>';
-    document.getElementById('ticketList').innerHTML = (r.tickets || []).map(t =>
-      '<div class="muted">Ticket <span class="code">' + t.code + '</span> (' + t.tier + ') - ' +
-      (t.status === 'issued' ? 'valid' : t.status === 'checked_in' ? 'used' : 'cancelled') + '</div>'
-    ).join('');
-    document.getElementById('orderCard').style.display = 'block';
-    document.getElementById('cancelBtn').style.display = o.status === 'paid' ? 'block' : 'none';
+    current = { reference, email };
+    await refresh();
   } catch (e) {
+    current = null;
     document.getElementById('orderCard').style.display = 'none';
     msg.className = 'msg error'; msg.textContent = e.message;
   }
@@ -82,18 +181,13 @@ document.getElementById('findBtn').addEventListener('click', async () => {
 
 document.getElementById('cancelBtn').addEventListener('click', async () => {
   if (!current) return;
-  if (!confirm('Cancel order ' + current.reference + '? Your tickets will stop being valid and a (simulated) refund will be recorded.')) return;
+  if (!confirm('Cancel the whole order ' + current.reference + '? All tickets will stop being valid and a (simulated) refund will be recorded.')) return;
   const msg = document.getElementById('cancelMsg');
   msg.className = 'msg'; msg.textContent = '';
   try {
-    const res = await fetch('/api/submit?form=tickets', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'cancel', reference: current.reference, email: current.email })
-    });
-    const r = await res.json();
-    if (!res.ok || r.status !== 'success') throw new Error(r.message || 'Could not cancel');
+    const r = await post({ action: 'cancel', reference: current.reference, email: current.email });
     msg.className = 'msg ok'; msg.textContent = r.message;
-    document.getElementById('cancelBtn').style.display = 'none';
+    await refresh();
   } catch (e) {
     msg.className = 'msg error'; msg.textContent = e.message;
   }

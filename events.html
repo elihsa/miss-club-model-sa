@@ -514,6 +514,7 @@
       <h3 data-cms-key="ticketTitle">Buy Tickets</h3>
       <p class="modal-event-name" id="ticketEventName"></p>
       <p class="modal-intro" data-cms-key="ticketIntro">Choose your tickets below. Prices include VAT where applicable.</p>
+      <p class="modal-intro" id="ticketCutoffNote" style="display:none; color:var(--gold);"></p>
       <div id="ticketTierList"></div>
       <div class="ticket-total-row"><span>Total</span><strong id="ticketTotal">R 0.00</strong></div>
       <button type="button" class="form-submit modal-form" id="ticketContinueBtn" style="width:100%; padding:16px; font-size:1rem; background:var(--gold); color:var(--black); border:2px solid var(--gold); border-radius:8px; font-weight:600; font-family:'Playfair Display',serif; cursor:pointer; margin-top:16px;" data-cms-key="ticketBtnContinue">Continue</button>
@@ -537,6 +538,11 @@
           <label>Phone Number</label>
           <input type="tel" name="buyer_phone" placeholder="+27 XX XXX XXXX">
         </div>
+        <div class="form-group" id="attendeeFieldsWrap" style="display:none;">
+          <label>Who is attending? <span style="color:var(--red)">*</span></label>
+          <p style="font-size:0.85rem; color:#aaa; margin:0 0 8px;">One name per ticket. These names appear on the door list.</p>
+          <div id="attendeeFields"></div>
+        </div>
         <div class="form-group checkbox-group">
           <input type="checkbox" name="terms_accepted" required id="ticketTerms">
           <label for="ticketTerms">I agree to the <a href="https://missclubmodel.vercel.app/terms" target="_blank">Terms &amp; Conditions</a> and <a href="https://missclubmodel.vercel.app/privacy" target="_blank">Privacy Policy</a>.</label>
@@ -551,6 +557,14 @@
       <h3>Review &amp; Pay</h3>
       <p class="modal-event-name" id="ticketEventName3"></p>
       <div class="ticket-summary" id="ticketSummary"></div>
+      <div class="form-group" style="margin-top:14px;">
+        <label>Promo code (optional)</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="promoCodeInput" placeholder="Enter code" style="flex:1;">
+          <button type="button" id="promoApplyBtn" class="form-submit" style="width:auto; padding:10px 18px; margin:0;">Apply</button>
+        </div>
+        <div class="form-message" id="promoMessage"></div>
+      </div>
       <div class="sim-pay-box">
         <strong>Simulated payment.</strong> Online payments are not connected yet, so no card is charged. Your order is recorded exactly as it will be once real payments go live.
       </div>
@@ -566,7 +580,7 @@
       <div class="ticket-summary" id="ticketDoneSummary"></div>
       <p class="modal-intro" style="margin-top:14px;">Your ticket codes (one per ticket, each valid for one entry):</p>
       <div id="ticketCodeList" style="display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin:10px 0;"></div>
-      <p class="modal-intro">A confirmation email with these codes is on its way to you. Show a code or its QR at the door. Screenshot this page to keep them. To cancel, visit <a href="/manage.html" style="color:var(--gold);">Manage my tickets</a>.</p>
+      <p class="modal-intro">A confirmation email with these codes is on its way to you. Show a code or its QR at the door. Screenshot this page to keep them. To cancel or transfer a ticket, visit <a href="/manage.html" style="color:var(--gold);">Manage my tickets</a>.</p>
       <button type="button" class="form-submit modal-form" id="ticketDoneBtn" style="width:100%; padding:16px; font-size:1rem; background:var(--gold); color:var(--black); border:2px solid var(--gold); border-radius:8px; font-weight:600; font-family:'Playfair Display',serif; cursor:pointer;">Done</button>
     </div>
   </div>
@@ -982,7 +996,7 @@ async function handleTellMeMoreSubmit(form) {
 // TICKET PURCHASE FLOW
 // Tiers -> buyer details -> review & simulated pay -> confirmation.
 // ============================================
-const ticketState = { event: null, selections: {}, buyer: null, idempotencyKey: null };
+const ticketState = { event: null, selections: {}, buyer: null, attendees: [], promo: null, idempotencyKey: null };
 
 function formatRandCents(cents) {
   return 'R ' + (cents / 100).toFixed(2);
@@ -1003,6 +1017,19 @@ function openTicketModal(eventId) {
   ticketState.event = event;
   ticketState.selections = {};
   ticketState.buyer = null;
+  ticketState.attendees = [];
+  ticketState.promo = null;
+
+  const cutoffNote = document.getElementById('ticketCutoffNote');
+  if (cutoffNote) {
+    if (event.sales_cutoff_hours) {
+      const h = event.sales_cutoff_hours;
+      cutoffNote.textContent = 'Online sales close ' + (h >= 24 && h % 24 === 0 ? (h / 24) + ' day' + (h === 24 ? '' : 's') : h + ' hours') + ' before the event starts.';
+      cutoffNote.style.display = '';
+    } else {
+      cutoffNote.style.display = 'none';
+    }
+  }
 
   const name = event.name || 'Untitled Event';
   ['ticketEventName', 'ticketEventName2', 'ticketEventName3', 'ticketEventName4'].forEach(id => {
@@ -1038,6 +1065,7 @@ function renderTicketTiers() {
 
     const row = document.createElement('div');
     row.className = 'ticket-tier' + (soldOut ? ' sold-out' : '');
+    row.style.flexWrap = 'wrap';
 
     const info = document.createElement('div');
     info.className = 'ticket-tier-info';
@@ -1077,9 +1105,91 @@ function renderTicketTiers() {
 
     stepper.appendChild(minus); stepper.appendChild(val); stepper.appendChild(plus);
     row.appendChild(info); row.appendChild(stepper);
+    if (soldOut) row.appendChild(buildWaitlistBox(tier));
     list.appendChild(row);
   });
   updateTicketTotal();
+}
+
+// Sold-out tiers offer the waitlist: name + email, stored server-side, and
+// the buyer is emailed automatically if a cancellation frees a ticket.
+function buildWaitlistBox(tier) {
+  const box = document.createElement('div');
+  box.style.cssText = 'flex-basis:100%; margin-top:8px;';
+  const link = document.createElement('button');
+  link.type = 'button';
+  link.textContent = 'Join the waitlist';
+  link.style.cssText = 'background:none; border:none; color:var(--gold); text-decoration:underline; cursor:pointer; padding:0; font-size:0.9rem;';
+  const form = document.createElement('div');
+  form.style.cssText = 'display:none; margin-top:8px; gap:6px; flex-wrap:wrap;';
+  form.innerHTML =
+    '<input type="text" placeholder="Your name" style="flex:1; min-width:110px; padding:8px;">' +
+    '<input type="email" placeholder="your@email.com" style="flex:1; min-width:150px; padding:8px;">' +
+    '<button type="button" class="form-submit" style="width:auto; padding:8px 14px; margin:0;">Join</button>';
+  const [nameInput, emailInput, joinBtn] = form.querySelectorAll('input, button');
+  const wmsg = document.createElement('div');
+  wmsg.className = 'form-message';
+  link.addEventListener('click', () => {
+    form.style.display = form.style.display === 'none' ? 'flex' : 'none';
+  });
+  joinBtn.addEventListener('click', async () => {
+    wmsg.className = 'form-message'; wmsg.textContent = ''; wmsg.style.display = 'none';
+    joinBtn.disabled = true;
+    try {
+      const response = await fetch('/api/submit?form=tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'waitlist',
+          event_id: ticketState.event.id,
+          tier_id: tier.id,
+          name: nameInput.value.trim(),
+          email: emailInput.value.trim()
+        })
+      });
+      const result = await response.json();
+      if (!response.ok || result.status !== 'success') throw new Error(result.message || 'Could not join the waitlist');
+      form.style.display = 'none';
+      link.style.display = 'none';
+      wmsg.className = 'form-message success';
+      wmsg.style.display = 'block';
+      wmsg.textContent = '✓ ' + result.message;
+    } catch (err) {
+      wmsg.className = 'form-message error';
+      wmsg.style.display = 'block';
+      wmsg.textContent = '✗ ' + err.message;
+    } finally {
+      joinBtn.disabled = false;
+    }
+  });
+  box.appendChild(link); box.appendChild(form); box.appendChild(wmsg);
+  return box;
+}
+
+// One attendee-name input per selected ticket, grouped by tier.
+function renderAttendeeFields() {
+  const wrap = document.getElementById('attendeeFieldsWrap');
+  const holder = document.getElementById('attendeeFields');
+  const tiers = (ticketState.event && ticketState.event.ticket_tiers) || [];
+  holder.innerHTML = '';
+  let count = 0;
+  tiers.forEach(tier => {
+    const qty = ticketState.selections[tier.id] || 0;
+    for (let i = 1; i <= qty; i++) {
+      count++;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'attendee-input';
+      input.placeholder = tier.name + (qty > 1 ? ' #' + i : '') + ' - attendee name';
+      input.style.cssText = 'width:100%; padding:10px; margin-bottom:8px;';
+      holder.appendChild(input);
+    }
+  });
+  wrap.style.display = count ? '' : 'none';
+}
+
+function refreshPaySummary() {
+  document.getElementById('ticketSummary').innerHTML = buildSummaryHtml();
 }
 
 function ticketTotalCents() {
@@ -1103,6 +1213,12 @@ function buildSummaryHtml() {
     const tier = tiers.find(t => t.id === item.tier_id);
     return '<div class="ticket-summary-row"><span>' + item.quantity + ' × ' + escapeHtml(tier ? tier.name : 'Ticket') + '</span><span>' + formatRandCents((tier ? tier.price_cents : 0) * item.quantity) + '</span></div>';
   }).join('');
+  const promo = ticketState.promo;
+  if (promo && promo.discount_cents > 0) {
+    return rows +
+      '<div class="ticket-summary-row"><span>Promo (' + escapeHtml(promo.code) + ')</span><span>- ' + formatRandCents(promo.discount_cents) + '</span></div>' +
+      '<div class="ticket-summary-row total"><span>Total</span><span>' + formatRandCents(promo.total_cents) + '</span></div>';
+  }
   return rows + '<div class="ticket-summary-row total"><span>Total</span><span>' + formatRandCents(ticketTotalCents()) + '</span></div>';
 }
 
@@ -1120,6 +1236,7 @@ function setupTicketModal() {
       return;
     }
     msg.className = 'form-message'; msg.textContent = ''; msg.style.display = 'none';
+    renderAttendeeFields();
     showTicketStep('ticketStepDetails');
   });
 
@@ -1134,8 +1251,62 @@ function setupTicketModal() {
       buyer_email: String(fd.get('buyer_email') || '').trim(),
       buyer_phone: String(fd.get('buyer_phone') || '').trim()
     };
-    document.getElementById('ticketSummary').innerHTML = buildSummaryHtml();
+    const inputs = Array.from(document.querySelectorAll('#attendeeFields .attendee-input'));
+    const names = inputs.map(el => el.value.trim());
+    if (names.length && !names[0]) names[0] = ticketState.buyer.buyer_name;
+    if (names.some(n => !n)) {
+      const msg = document.getElementById('ticketDetailsMessage');
+      msg.className = 'form-message error';
+      msg.style.display = 'block';
+      msg.textContent = 'Please enter an attendee name for every ticket.';
+      return;
+    }
+    ticketState.attendees = names;
+    refreshPaySummary();
     showTicketStep('ticketStepPay');
+  });
+
+  document.getElementById('promoApplyBtn').addEventListener('click', async () => {
+    const input = document.getElementById('promoCodeInput');
+    const msg = document.getElementById('promoMessage');
+    const code = input.value.trim();
+    msg.className = 'form-message'; msg.textContent = ''; msg.style.display = 'none';
+    if (!code) {
+      ticketState.promo = null;
+      refreshPaySummary();
+      return;
+    }
+    const btn = document.getElementById('promoApplyBtn');
+    btn.disabled = true;
+    try {
+      const response = await fetch('/api/submit?form=tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'pricecheck',
+          event_id: ticketState.event.id,
+          items: selectedItems(),
+          promo_code: code
+        })
+      });
+      const result = await response.json();
+      if (result.status !== 'success') throw new Error(result.message || 'Promo code not valid');
+      ticketState.promo = { code: code.toUpperCase(), discount_cents: result.discount_cents, total_cents: result.total_cents };
+      msg.className = 'form-message success';
+      msg.style.display = 'block';
+      msg.textContent = result.discount_cents > 0
+        ? '✓ Code applied - you save ' + formatRandCents(result.discount_cents) + '.'
+        : '✓ Code accepted.';
+      refreshPaySummary();
+    } catch (err) {
+      ticketState.promo = null;
+      refreshPaySummary();
+      msg.className = 'form-message error';
+      msg.style.display = 'block';
+      msg.textContent = '✗ ' + err.message;
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   document.getElementById('ticketPayBtn').addEventListener('click', async () => {
@@ -1152,6 +1323,8 @@ function setupTicketModal() {
           event_id: ticketState.event.id,
           ...ticketState.buyer,
           items: selectedItems(),
+          attendees: ticketState.attendees,
+          promo_code: ticketState.promo ? ticketState.promo.code : null,
           terms_accepted: true,
           idempotency_key: ticketState.idempotencyKey
         })
@@ -1201,6 +1374,12 @@ function renderTicketCodes(tickets) {
     tier.style.cssText = 'font-size:0.75rem; color:#ccc;';
     tier.textContent = t.tier;
     card.appendChild(tier);
+    if (t.attendee) {
+      const who = document.createElement('div');
+      who.style.cssText = 'font-size:0.75rem; color:#ccc; font-style:italic;';
+      who.textContent = t.attendee;
+      card.appendChild(who);
+    }
     list.appendChild(card);
     if (window.qrcode) {
       const qr = window.qrcode(0, 'M');

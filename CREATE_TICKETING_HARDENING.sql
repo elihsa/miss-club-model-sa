@@ -36,7 +36,7 @@ language plpgsql volatile as $$
 declare
   c text;
 begin
-  c := translate(encode(gen_random_bytes(9), 'base64'), '+/=', 'XYZ');
+  c := translate(encode(extensions.gen_random_bytes(9), 'base64'), '+/=', 'XYZ');
   return 'T-' || upper(substring(c from 1 for 12));
 end $$;
 
@@ -145,7 +145,7 @@ begin
   -- Order reference, with a retry on the (unlikely) unique collision.
   for i in 1..3 loop
     v_ref := 'MC-' || upper(substring(
-      translate(encode(gen_random_bytes(5), 'base64'), '+/=0OIl', 'XYZABCD') from 1 for 6));
+      translate(encode(extensions.gen_random_bytes(5), 'base64'), '+/=0OIl', 'XYZABCD') from 1 for 6));
     begin
       insert into ticket_orders
         (reference, event_id, buyer_name, buyer_email, buyer_phone, items,
@@ -284,7 +284,7 @@ begin
       'This order is already ' || v_order.status);
   end if;
   select * into v_event from events where id = v_order.event_id;
-  if v_event.event_date is not null and v_event.event_date - current_date < 7 then
+  if v_event.event_date is not null and v_event.event_date::date - current_date < 7 then
     return jsonb_build_object('status', 'error', 'message',
       'Online cancellation closes 7 days before the event. Please contact us to discuss options.');
   end if;

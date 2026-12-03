@@ -403,7 +403,10 @@ setTimeout(function () {
     <button class="sub-tab-btn" data-event-view="interested_parties">Event Registrations</button>
     <button class="sub-tab-btn" data-event-view="event_interest_subscriptions">Event Interest List</button>
     <button class="sub-tab-btn" data-event-view="ticket_orders">Ticket Orders</button>
+    <button class="sub-tab-btn" data-event-view="promo_codes">Promo Codes</button>
+    <button class="sub-tab-btn" data-event-view="ticket_waitlist">Waitlist</button>
     <button class="sub-tab-btn" data-event-view="door_check">Door Check</button>
+    <button class="sub-tab-btn" data-event-view="door_list">Door List</button>
   </div>
 
   <!-- DOOR CHECK panel (shown instead of the table on the Door Check sub-tab) -->
@@ -415,6 +418,34 @@ setTimeout(function () {
       <button class="btn-primary" id="doorCheckBtn">Check &amp; Admit</button>
     </div>
     <div id="doorCheckResult" style="margin-top:1rem; font-size:1rem;"></div>
+  </div>
+
+  <!-- PROMO CODE add form (above the table on the Promo Codes sub-tab) -->
+  <div id="promoPanel" style="display:none; max-width:720px; margin:0 auto 1.5rem; border:1px solid var(--gold-dark); border-radius:12px; padding:1.25rem;">
+    <h3 style="color:var(--gold); margin-top:0;">Add a Promo Code</h3>
+    <form id="promoForm" style="display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;">
+      <div><label style="font-size:0.8rem; color:#aaa;">Code</label><input type="text" name="code" required placeholder="e.g. EARLYBIRD" style="padding:8px; background:#1a1a1a; border:1px solid #555; border-radius:6px; color:var(--cream);"></div>
+      <div><label style="font-size:0.8rem; color:#aaa;">Event</label><select name="event_id" id="promoEventSelect" style="padding:8px; background:#1a1a1a; border:1px solid #555; border-radius:6px; color:var(--cream);"><option value="">All events</option></select></div>
+      <div><label style="font-size:0.8rem; color:#aaa;">Type</label><select name="kind" style="padding:8px; background:#1a1a1a; border:1px solid #555; border-radius:6px; color:var(--cream);"><option value="percent">% off</option><option value="amount">Rand off</option></select></div>
+      <div><label style="font-size:0.8rem; color:#aaa;">% off</label><input type="number" name="percent_off" min="1" max="100" placeholder="10" style="width:80px; padding:8px; background:#1a1a1a; border:1px solid #555; border-radius:6px; color:var(--cream);"></div>
+      <div><label style="font-size:0.8rem; color:#aaa;">Rand off</label><input type="number" name="amount_off_rands" min="1" step="0.01" placeholder="50.00" style="width:90px; padding:8px; background:#1a1a1a; border:1px solid #555; border-radius:6px; color:var(--cream);"></div>
+      <div><label style="font-size:0.8rem; color:#aaa;">Max uses</label><input type="number" name="max_uses" min="1" placeholder="unlimited" style="width:90px; padding:8px; background:#1a1a1a; border:1px solid #555; border-radius:6px; color:var(--cream);"></div>
+      <button type="submit" class="btn-primary">Add Code</button>
+    </form>
+    <div id="promoMsg" style="margin-top:0.5rem; font-size:0.9rem;"></div>
+  </div>
+
+  <!-- DOOR LIST panel: printable list for venues with no signal -->
+  <div id="doorListPanel" style="display:none; max-width:720px; margin:2rem auto; border:1px solid var(--gold-dark); border-radius:12px; padding:1.5rem;">
+    <h3 style="color:var(--gold); margin-top:0;">Door List</h3>
+    <p style="color:#888; font-size:0.85rem;">Print this list before the event. If there is no signal at the door, tick attendees off by hand against their name or ticket code.</p>
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <select id="doorListEvent" style="flex:1; min-width:220px; padding:10px; background:#1a1a1a; border:1px solid #555; border-radius:8px; color:var(--cream);"></select>
+      <button class="btn-primary" id="doorListLoadBtn">Load List</button>
+      <button class="btn-secondary" id="doorListPrintBtn" style="display:none;">Print</button>
+    </div>
+    <div id="doorListMsg" style="margin-top:0.75rem; font-size:0.9rem;"></div>
+    <div id="doorListTableWrap" style="margin-top:1rem;"></div>
   </div>
 
   <!-- STATS -->
@@ -527,6 +558,11 @@ setTimeout(function () {
         <label>Venue Capacity (max tickets)</label>
         <input type="number" name="venue_capacity" min="0" placeholder="e.g., 250 - how many people the venue holds">
         <small style="color:#888; font-size:0.75rem;">When set, every ticket tier needs its own capacity and the tiers together cannot exceed this number.</small>
+      </div>
+      <div class="form-group full-width">
+        <label>Online Sales Cutoff (hours before the event)</label>
+        <input type="number" name="sales_cutoff_hours" min="0" placeholder="e.g., 24 - blank = sales stay open until the event starts">
+        <small style="color:#888; font-size:0.75rem;">Online ticket sales close this many hours before the event starts. After the cutoff buyers are told to enquire at the door.</small>
       </div>
       <div class="form-group full-width">
         <label>Ticket Tiers</label>
@@ -920,6 +956,7 @@ const tableSchemas = {
       { key: 'name', label: 'Event Name', required: true, sortable: true },
       { key: 'event_date', label: 'Date', required: true, sortable: true },
       { key: 'venue_capacity', label: 'Venue Capacity', sortable: true },
+      { key: 'sales_cutoff_hours', label: 'Sales Cutoff (h)', sortable: true },
       { key: 'event_time', label: 'Time', sortable: true },
       { key: 'location', label: 'Location', required: true, sortable: true },
       { key: 'description', label: 'Description', sortable: false },
@@ -951,8 +988,48 @@ const tableSchemas = {
     hasStatus: true,
     hasActions: true,
   },
+  promo_codes: {
+    title: 'Promo Codes',
+    allColumns: [
+      { key: 'code', label: 'Code', sortable: true },
+      { key: 'event_id', label: 'Event', sortable: true },
+      { key: 'kind', label: 'Type', sortable: true },
+      { key: 'percent_off', label: '% Off', sortable: true },
+      { key: 'amount_off_cents', label: 'Amount Off (cents)', sortable: true },
+      { key: 'max_uses', label: 'Max Uses', sortable: true },
+      { key: 'used_count', label: 'Used', sortable: true },
+      { key: 'is_active', label: 'Active', sortable: true },
+      { key: 'created_at', label: 'Created', sortable: true },
+    ],
+    defaultColumns: ['code', 'event_id', 'kind', 'percent_off', 'amount_off_cents', 'max_uses', 'used_count', 'is_active'],
+    statusOptions: [],
+    hasStatus: false,
+    hasActions: true,
+  },
+  ticket_waitlist: {
+    title: 'Ticket Waitlist',
+    allColumns: [
+      { key: 'name', label: 'Name', sortable: true },
+      { key: 'email', label: 'Email', sortable: true },
+      { key: 'event_id', label: 'Event', sortable: true },
+      { key: 'notified_at', label: 'Notified', sortable: true },
+      { key: 'created_at', label: 'Joined', sortable: true },
+    ],
+    defaultColumns: ['name', 'email', 'event_id', 'notified_at', 'created_at'],
+    statusOptions: [],
+    hasStatus: false,
+    hasActions: true,
+  },
   door_check: {
     title: 'Door Check',
+    allColumns: [],
+    defaultColumns: [],
+    statusOptions: [],
+    hasStatus: false,
+    hasActions: false,
+  },
+  door_list: {
+    title: 'Door List',
     allColumns: [],
     defaultColumns: [],
     statusOptions: [],
@@ -1374,6 +1451,113 @@ async function doorCheckSubmit() {
 document.getElementById('doorCheckBtn').addEventListener('click', doorCheckSubmit);
 document.getElementById('doorCheckCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doorCheckSubmit(); } });
 
+// ============================================
+// PROMO CODES: add form (list/edit/delete use the generic table)
+// ============================================
+function populatePromoEvents() {
+  const sel = document.getElementById('promoEventSelect');
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = '<option value="">All events</option>' +
+    eventCache.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join('');
+  sel.value = current;
+}
+
+document.getElementById('promoForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('promoMsg');
+  msg.style.color = '#aaa'; msg.textContent = 'Saving...';
+  const fd = new FormData(e.target);
+  const kind = fd.get('kind');
+  const payload = {
+    code: String(fd.get('code') || '').trim(),
+    event_id: fd.get('event_id') || null,
+    kind,
+    percent_off: kind === 'percent' ? Number(fd.get('percent_off')) || null : null,
+    amount_off_cents: kind === 'amount' ? Math.round((Number(fd.get('amount_off_rands')) || 0) * 100) || null : null,
+    max_uses: fd.get('max_uses') ? Number(fd.get('max_uses')) : null
+  };
+  if (kind === 'percent' && !payload.percent_off) { msg.style.color = '#e07d7d'; msg.textContent = 'Enter the percentage off.'; return; }
+  if (kind === 'amount' && !payload.amount_off_cents) { msg.style.color = '#e07d7d'; msg.textContent = 'Enter the Rand amount off.'; return; }
+  try {
+    const response = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (await getAccessToken()) },
+      body: JSON.stringify({ action: 'createRecord', table: 'promo_codes', data: payload })
+    });
+    const result = await response.json();
+    if (!response.ok || result.error) throw new Error(result.error || 'Could not add the promo code');
+    msg.style.color = '#7ddb7d'; msg.textContent = 'Promo code ' + result.data.code + ' added.';
+    e.target.reset();
+    loadData();
+  } catch (err) {
+    msg.style.color = '#e07d7d'; msg.textContent = err.message;
+  }
+});
+
+// ============================================
+// DOOR LIST: printable attendee list (no-signal fallback at the door)
+// ============================================
+let doorListData = null;
+
+function populateDoorListEvents() {
+  const sel = document.getElementById('doorListEvent');
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = eventCache.map(e => `<option value="${e.id}">${escapeHtml(e.name)} (${escapeHtml(e.event_date || 'TBA')})</option>`).join('');
+  if (current) sel.value = current;
+}
+
+document.getElementById('doorListLoadBtn').addEventListener('click', async () => {
+  const eventId = document.getElementById('doorListEvent').value;
+  const msg = document.getElementById('doorListMsg');
+  const wrap = document.getElementById('doorListTableWrap');
+  const printBtn = document.getElementById('doorListPrintBtn');
+  msg.style.color = '#aaa'; msg.textContent = 'Loading...';
+  wrap.innerHTML = ''; printBtn.style.display = 'none'; doorListData = null;
+  try {
+    const response = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (await getAccessToken()) },
+      body: JSON.stringify({ action: 'doorList', event_id: eventId })
+    });
+    const result = await response.json();
+    if (!response.ok || result.error) throw new Error(result.error || 'Could not load the door list');
+    doorListData = result;
+    if (!result.tickets.length) {
+      msg.textContent = 'No valid tickets sold for this event yet.';
+      return;
+    }
+    msg.textContent = result.tickets.length + ' ticket' + (result.tickets.length === 1 ? '' : 's') + ' to admit.';
+    wrap.innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:0.9rem;">' +
+      '<tr style="color:var(--gold); text-align:left;"><th style="padding:6px;">Attendee</th><th style="padding:6px;">Tier</th><th style="padding:6px;">Code</th><th style="padding:6px;">Status</th></tr>' +
+      result.tickets.map(t =>
+        `<tr style="border-top:1px solid #333;"><td style="padding:6px;">${escapeHtml(t.attendee)}</td><td style="padding:6px;">${escapeHtml(t.tier || '')}</td><td style="padding:6px; color:var(--gold);">${escapeHtml(t.code)}</td><td style="padding:6px;">${t.status === 'checked_in' ? 'already in' : 'to admit'}</td></tr>`
+      ).join('') + '</table>';
+    printBtn.style.display = 'inline-flex';
+  } catch (err) {
+    msg.style.color = '#e07d7d'; msg.textContent = err.message;
+  }
+});
+
+document.getElementById('doorListPrintBtn').addEventListener('click', () => {
+  if (!doorListData) return;
+  const ev = doorListData.event;
+  const rows = doorListData.tickets.map((t, i) =>
+    `<tr><td>${i + 1}</td><td>${escapeHtml(t.attendee)}</td><td>${escapeHtml(t.tier || '')}</td><td style="font-family:monospace;">${escapeHtml(t.code)}</td><td>${t.status === 'checked_in' ? 'IN ' + new Date(t.checked_in_at).toLocaleTimeString() : ''}</td><td style="width:60px;"></td></tr>`
+  ).join('');
+  const win = window.open('', '_blank');
+  win.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Door List - ${escapeHtml(ev.name)}</title>
+<style>body{font-family:Arial,sans-serif;padding:20px;}h1{font-size:1.3rem;}table{width:100%;border-collapse:collapse;font-size:0.85rem;}th,td{border:1px solid #999;padding:6px;text-align:left;}th{background:#eee;}</style>
+</head><body>
+<h1>Door List: ${escapeHtml(ev.name)}</h1>
+<p>${escapeHtml(ev.event_date || '')} ${escapeHtml(ev.event_time || '')} - ${escapeHtml(ev.location || '')} - ${doorListData.tickets.length} tickets</p>
+<table><tr><th>#</th><th>Attendee</th><th>Tier</th><th>Ticket code</th><th>Already in</th><th>Tick</th></tr>${rows}</table>
+</body></html>`);
+  win.document.close();
+  win.print();
+});
+
 // Load data based on current table
 async function loadData() {
   // Always take who is signed in from the live session (sessionStorage can be stale from an earlier login)
@@ -1417,23 +1601,34 @@ async function loadData() {
   // Show/hide event sub-tabs (only visible under the Events main tab / its sub-views)
   const eventSubTabs = document.getElementById('eventSubTabs');
   if (eventSubTabs) {
-    const inEventsGroup = (currentTable === 'events' || currentTable === 'interested_parties' || currentTable === 'event_interest_subscriptions' || currentTable === 'ticket_orders' || currentTable === 'door_check');
+    const inEventsGroup = (currentTable === 'events' || currentTable === 'interested_parties' || currentTable === 'event_interest_subscriptions' || currentTable === 'ticket_orders' || currentTable === 'promo_codes' || currentTable === 'ticket_waitlist' || currentTable === 'door_check' || currentTable === 'door_list');
     eventSubTabs.style.display = inEventsGroup ? 'flex' : 'none';
   }
 
-  // Door Check: a custom panel instead of the data table.
+  // Door Check + Door List: custom panels instead of the data table.
   const doorPanel = document.getElementById('doorCheckPanel');
-  if (currentTable === 'door_check') {
-    if (doorPanel) doorPanel.style.display = 'block';
+  const doorListPanel = document.getElementById('doorListPanel');
+  const promoPanel = document.getElementById('promoPanel');
+  if (currentTable === 'door_check' || currentTable === 'door_list') {
+    if (doorPanel) doorPanel.style.display = currentTable === 'door_check' ? 'block' : 'none';
+    if (doorListPanel) doorListPanel.style.display = currentTable === 'door_list' ? 'block' : 'none';
+    if (promoPanel) promoPanel.style.display = 'none';
     document.querySelector('.table-container').style.display = 'none';
     document.querySelector('.toolbar').style.display = 'none';
     columnConfigBtn.style.display = 'none';
     statsToggleBtn.style.display = 'none';
-    const dc = document.getElementById('doorCheckCode');
-    if (dc) dc.focus();
+    if (currentTable === 'door_check') {
+      const dc = document.getElementById('doorCheckCode');
+      if (dc) dc.focus();
+    } else {
+      populateDoorListEvents();
+    }
     return;
   }
   if (doorPanel) doorPanel.style.display = 'none';
+  if (doorListPanel) doorListPanel.style.display = 'none';
+  if (promoPanel) promoPanel.style.display = currentTable === 'promo_codes' ? 'block' : 'none';
+  if (currentTable === 'promo_codes') populatePromoEvents();
   document.querySelector('.table-container').style.display = '';
   document.querySelector('.toolbar').style.display = '';
 
@@ -2613,6 +2808,12 @@ editForm.addEventListener('submit', async (e) => {
       if (!clean) { alert('Please enter a valid website address, for example https://sponsor.co.za'); return; }
       updates.website_url = clean;
     }
+    if ('is_active' in updates) updates.is_active = updates.is_active === 'on' || updates.is_active === true;
+    else updates.is_active = false;
+  }
+
+  // Promo codes: checkbox posts 'on'; the column is boolean.
+  if (currentTable === 'promo_codes') {
     if ('is_active' in updates) updates.is_active = updates.is_active === 'on' || updates.is_active === true;
     else updates.is_active = false;
   }

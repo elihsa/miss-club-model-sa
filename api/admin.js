@@ -108,6 +108,9 @@ async function handler(req, res) {
       if (action === 'doorCheck') {
         return doorCheck(req, res, req.body);
       }
+      if (action === 'doorList') {
+        return doorList(req, res, req.body);
+      }
       return res.status(400).json({ error: 'Invalid action' });
     case 'DELETE':
       if (action === 'deleteUser') {
@@ -201,6 +204,37 @@ function cleanWebsiteUrl(v) {
   } catch (e) { return null; }
 }
 
+// Printable door list: every ticket for one event with attendee name, tier,
+// code and status. Used when there is no signal at the door - print it
+// beforehand and tick people off by hand.
+async function doorList(req, res, body) {
+  const eventId = String((body && body.event_id) || '').trim();
+  if (!eventId) return res.status(400).json({ error: 'Missing event' });
+  const { data: event, error: evErr } = await supabase
+    .from('events').select('id, name, event_date, event_time, location').eq('id', eventId).single();
+  if (evErr || !event) return res.status(404).json({ error: 'Event not found' });
+  const { data: rows, error } = await supabase
+    .from('tickets')
+    .select('code, status, attendee_name, checked_in_at, ticket_tiers(name)')
+    .eq('event_id', eventId)
+    .neq('status', 'cancelled')
+    .order('attendee_name', { ascending: true, nullsFirst: false });
+  if (error) {
+    console.error('doorList error:', error);
+    return res.status(500).json({ error: 'Could not load the door list' });
+  }
+  return res.status(200).json({
+    event,
+    tickets: (rows || []).map(r => ({
+      code: r.code,
+      tier: r.ticket_tiers && r.ticket_tiers.name,
+      attendee: r.attendee_name || '',
+      status: r.status,
+      checked_in_at: r.checked_in_at
+    }))
+  });
+}
+
 // Door redemption: mark one ticket used, exactly once. The RPC is atomic;
 // a second scan of the same code reports "already used" with its time.
 async function doorCheck(req, res, body) {
@@ -219,17 +253,31 @@ async function doorCheck(req, res, body) {
 
 async function createRecord(req, res, table, data) {
   try {
-    if (table !== 'sponsors' || !data || typeof data !== 'object') {
+    if (!data || typeof data !== 'object' || (table !== 'sponsors' && table !== 'promo_codes')) {
       return res.status(400).json({ error: 'Unsupported table for create' });
     }
     const row = { ...data };
-    delete row.id; delete row.created_at; delete row.updated_at;
+    delete row.id; delete row.created_at; delete row.updated_at; delete row.used_count;
+    if (table === 'promo_codes') {
+      row.code = String(row.code || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+      if (!row.code) return res.status(400).json({ error: 'Enter a promo code (letters and numbers)' });
+      row.kind = row.kind === 'amount' ? 'amount' : 'percent';
+      if (row.kind === 'percent') {
+        row.percent_off = Math.min(100, Math.max(1, Math.floor(Number(row.percent_off) || 0)));
+        row.amount_off_cents = null;
+      } else {
+        row.amount_off_cents = Math.max(1, Math.floor(Number(row.amount_off_cents) || 0));
+        row.percent_off = null;
+      }
+      row.event_id = row.event_id || null;
+      row.max_uses = row.max_uses ? Math.max(1, Math.floor(Number(row.max_uses))) : null;
+    }
     if (row.website_url) {
       const clean = cleanWebsiteUrl(row.website_url);
       if (!clean) return res.status(400).json({ error: 'Please enter a valid website address, for example https://sponsor.co.za' });
       row.website_url = clean;
     }
-    const { data: inserted, error } = await supabase.from('sponsors').insert(row).select().single();
+    const { data: inserted, error } = await supabase.from(table).insert(row).select().single();
     if (error) return res.status(400).json({ error: error.message });
     return res.status(200).json({ status: 'success', data: inserted });
   } catch (err) {

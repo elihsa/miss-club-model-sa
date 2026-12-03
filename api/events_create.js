@@ -50,6 +50,8 @@ async function handler(req, res) {
 function buildEventData(body) {
   const venueCapacity = body.venue_capacity === '' || body.venue_capacity === undefined || body.venue_capacity === null
     ? null : Math.floor(Number(body.venue_capacity));
+  const salesCutoff = body.sales_cutoff_hours === '' || body.sales_cutoff_hours === undefined || body.sales_cutoff_hours === null
+    ? null : Math.floor(Number(body.sales_cutoff_hours));
   return {
     name: body.name || 'Untitled Event',
     event_date: body.date || body.event_date || new Date().toISOString().split('T')[0],
@@ -59,6 +61,7 @@ function buildEventData(body) {
     status: body.status || 'pending',
     poster_url: body.poster_url,
     venue_capacity: Number.isFinite(venueCapacity) ? venueCapacity : null,
+    sales_cutoff_hours: Number.isFinite(salesCutoff) && salesCutoff > 0 ? salesCutoff : null,
     created_at: new Date().toISOString()
   };
 }
