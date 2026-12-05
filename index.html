@@ -658,6 +658,8 @@
   .contact-card:hover { border-color: var(--gold); transform: translateY(-4px); }
   .contact-card h3 { color: var(--gold); margin-bottom: 16px; font-size: 1.3rem; }
   .contact-card p { color: #aaa; font-size: 1.05rem; }
+  .contact-card a { color: #aaa; text-decoration: none; transition: color 0.3s; }
+  .contact-card a:hover { color: var(--gold); }
 
   /* NEWSLETTER SIGNUP */
   .newsletter-section {
@@ -1381,11 +1383,11 @@
   <div class="contact-grid">
     <div class="contact-card reveal reveal-delay-2">
       <h3 data-cms-key="contactIconEmail">📧 Email</h3>
-      <p data-cms-key="contactEmail">contact@missclubmodelsa.co.za</p>
+      <p data-cms-key="contactEmail"><a href="mailto:elihsa@gmail.com">elihsa@gmail.com</a></p>
     </div>
     <div class="contact-card reveal reveal-delay-3">
       <h3 data-cms-key="contactIconPhone">📞 Phone</h3>
-      <p data-cms-key="contactPhone">+27 XX XXX XXXX</p>
+      <p data-cms-key="contactPhone"><a href="tel:+27741488883">+27 74 148 8883</a></p>
     </div>
     <div class="contact-card reveal reveal-delay-4">
       <h3 data-cms-key="contactIconAddress">📍 Office</h3>
@@ -2337,6 +2339,16 @@ async function loadCMSContent() {
       // The upload limit in code is 50MB (photos are auto-resized); keep stored CMS wording accurate.
       'textHeadshotUpload': (t) => t.replace(/max 5 ?MB/i, 'max 50MB, auto-resized'),
       'textFullbodyUpload': (t) => t.replace(/max 5 ?MB/i, 'max 50MB, auto-resized'),
+      // Contact details become clickable links, whatever the sheet holds.
+      'contactEmail': (t) => {
+        const clean = String(t).replace(/[<>&"']/g, '');
+        return `<a href="mailto:${clean}">${clean}</a>`;
+      },
+      'contactPhone': (t) => {
+        const clean = String(t).replace(/[<>&"']/g, '');
+        const dial = clean.replace(/[^+\d]/g, '').replace(/^0/, '+27');
+        return `<a href="tel:${dial}">${clean}</a>`;
+      },
     };
 
     // Update CMS placeholders
