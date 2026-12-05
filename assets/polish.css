@@ -155,3 +155,11 @@ select option:checked {
   font-weight: 600;
 }
 select option:disabled { color: #777; }
+
+/* Back to top button (ux.js) and bigger touch targets on phones */
+.mc-top { position: fixed; right: 16px; bottom: 20px; width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid var(--gold); background: rgba(0,0,0,.85); color: var(--gold); font-size: 1.4rem;
+  cursor: pointer; z-index: 900; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.mc-top.show { opacity: 1; pointer-events: auto; }
+.mc-top:hover { background: var(--gold); color: #000; }
+@media (max-width: 1200px) { nav ul a { display: block; padding: 14px 12px; } .hamburger { padding: 8px 10px; } }
