@@ -628,8 +628,38 @@ if(!ok){document.documentElement.style.display="none";location.replace("/admin")
 </style>
 <link rel="stylesheet" href="/assets/admin-polish.css?v=4"> <!-- MC-ADMIN-POLISH -->
 <script src="/assets/stars.js" defer></script>
+<style id="mc-builder-gate-css">
+#mcGate{position:fixed;inset:0;z-index:99999;background:#0a0a0a;display:none;align-items:center;justify-content:center;padding:20px;font-family:'Inter',sans-serif}
+#mcGate.show{display:flex}
+#mcGate .box{background:#141414;border:2px solid #c9a84c;border-radius:16px;padding:36px;max-width:420px;width:100%;text-align:center;color:#f5f0e8}
+#mcGate h2{font-family:'Playfair Display',serif;color:#c9a84c;margin:0 0 10px}
+#mcGate p{color:#999;font-size:14px;line-height:1.6;margin:0 0 18px}
+#mcGate input{width:100%;box-sizing:border-box;padding:14px;font-size:24px;letter-spacing:10px;text-align:center;background:#0a0a0a;color:#f5f0e8;border:1px solid #8b6914;border-radius:8px;margin-bottom:14px}
+#mcGate button{width:100%;padding:13px;border-radius:8px;border:2px solid #c9a84c;background:#c9a84c;color:#0a0a0a;font-weight:600;cursor:pointer;margin-bottom:10px;font-size:15px}
+#mcGate button.sec{background:transparent;color:#c9a84c}
+#mcGate button:disabled{opacity:.5;cursor:default}
+#mcGate .msg{min-height:20px;font-size:13px;color:#999;margin-bottom:8px}
+#mcGate .msg.err{color:#e74c3c}
+#mcGate a{color:#999;font-size:13px}
+#mcHistory{margin-top:12px;font-size:12px;color:#999}
+#mcHistory .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2a2a2a}
+#mcHistory button{padding:4px 10px;font-size:11px}
+</style>
 </head>
 <body>
+<div id="mcGate" role="dialog" aria-modal="true" aria-labelledby="mcGateTitle">
+  <div class="box">
+    <h2 id="mcGateTitle">Site Builder security check</h2>
+    <p id="mcGateText">Signing in to the admin is not enough to open the Site Builder. We email a one-time PIN to your admin address. It expires in 10 minutes.</p>
+    <button type="button" id="mcGateSend">Email me a PIN</button>
+    <div id="mcGateEntry" style="display:none">
+      <input type="text" id="mcGatePin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit PIN">
+      <button type="button" id="mcGateVerify">Open Site Builder</button>
+    </div>
+    <div class="msg" id="mcGateMsg"></div>
+    <a href="/admin">Back to admin</a>
+  </div>
+</div>
 
 <div class="builder-app">
   <!-- SIDEBAR -->
@@ -1438,7 +1468,9 @@ if(!ok){document.documentElement.style.display="none";location.replace("/admin")
         <div class="export-section">
           <h3 class="export-title">Save to Live Site</h3>
           <button class="export-btn" id="btnSaveLive" style="background:var(--color-gold,#c9a84c);color:#0a0a0a;">Save & Publish to Site</button>
-          <p id="saveStatus" style="font-size:12px;color:var(--color-text-muted,#999);margin-top:8px;">Saves the current design so every page uses it immediately.</p>
+          <button class="export-btn secondary" id="btnUndoPublish" type="button">Undo last publish</button>
+          <p id="saveStatus" style="font-size:12px;color:var(--color-text-muted,#999);margin-top:8px;">Saves the current design so every page uses it immediately, then opens the live site in a new tab. Undo reverts the live site to the previously published design.</p>
+          <div id="mcHistory"></div>
         </div>
 
         <div class="export-section">
@@ -2165,44 +2197,151 @@ function setSaveStatus(msg, isError) {
   }
 }
 
+// --- Second factor (emailed PIN) ---------------------------------------
+const BUILDER_TOKEN_KEY = 'mc_builder_token';
+let supabaseClientPromise = null;
+function getSupabase() {
+  if (!supabaseClientPromise) {
+    supabaseClientPromise = import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
+      .then(m => m.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+  }
+  return supabaseClientPromise;
+}
+async function adminAccessToken() {
+  const supabase = await getSupabase();
+  const { data: { session } } = await supabase.auth.getSession();
+  return session && session.access_token ? session.access_token : null;
+}
+async function settingsCall(body, extraHeaders) {
+  const access = await adminAccessToken();
+  if (!access) throw new Error('Not signed in as admin. Open /admin, log in, then come back here.');
+  const res = await fetch('/api/settings', {
+    method: 'POST',
+    headers: Object.assign({ 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + access }, extraHeaders || {}),
+    body: JSON.stringify(body)
+  });
+  const json = await res.json().catch(() => ({}));
+  return { res, json };
+}
+function builderHeaders() {
+  const t = sessionStorage.getItem(BUILDER_TOKEN_KEY);
+  return t ? { 'X-Builder-Token': t } : {};
+}
+const gate = document.getElementById('mcGate');
+const gateMsg = document.getElementById('mcGateMsg');
+function gateSay(text, isErr) { gateMsg.textContent = text; gateMsg.className = 'msg' + (isErr ? ' err' : ''); }
+function showGate() { gate.classList.add('show'); }
+async function checkBuilderAccess() {
+  if (!sessionStorage.getItem(BUILDER_TOKEN_KEY)) { showGate(); return false; }
+  try {
+    const { res } = await settingsCall({ action: 'builderCheck' }, builderHeaders());
+    if (res.ok) { gate.classList.remove('show'); return true; }
+  } catch (e) { /* fall through to the gate */ }
+  sessionStorage.removeItem(BUILDER_TOKEN_KEY);
+  showGate();
+  return false;
+}
+document.getElementById('mcGateSend').addEventListener('click', async () => {
+  const btn = document.getElementById('mcGateSend');
+  btn.disabled = true; gateSay('Sending PIN...');
+  try {
+    const { res, json } = await settingsCall({ action: 'builderOtpRequest' });
+    if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    gateSay('PIN sent to ' + json.sentTo + '. Enter it below.');
+    document.getElementById('mcGateEntry').style.display = 'block';
+    document.getElementById('mcGatePin').focus();
+    btn.textContent = 'Send a new PIN';
+  } catch (e) { gateSay(e.message, true); }
+  setTimeout(() => { btn.disabled = false; }, 30000);
+});
+async function verifyPin() {
+  const pin = document.getElementById('mcGatePin').value.trim();
+  if (!/^\d{6}$/.test(pin)) { gateSay('Enter the 6-digit PIN.', true); return; }
+  const btn = document.getElementById('mcGateVerify');
+  btn.disabled = true; gateSay('Checking...');
+  try {
+    const { res, json } = await settingsCall({ action: 'builderOtpVerify', code: pin });
+    if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    sessionStorage.setItem(BUILDER_TOKEN_KEY, json.token);
+    gate.classList.remove('show');
+    gateSay('');
+    loadHistoryList();
+  } catch (e) { gateSay(e.message, true); }
+  btn.disabled = false;
+}
+document.getElementById('mcGateVerify').addEventListener('click', verifyPin);
+document.getElementById('mcGatePin').addEventListener('keydown', e => { if (e.key === 'Enter') verifyPin(); });
+// Hold the page behind the gate until the second factor is proven.
+checkBuilderAccess().then(ok => { if (ok) loadHistoryList(); });
+
+// --- Publish, undo, history ---------------------------------------------
+function openLiveSite(win) {
+  const url = '/?live=' + Date.now();
+  if (win && !win.closed) { win.location.href = url; } else { window.open(url, '_blank'); }
+}
+
+async function loadHistoryList() {
+  const box = document.getElementById('mcHistory');
+  if (!box) return;
+  try {
+    const { res, json } = await settingsCall({ action: 'builderHistory' }, builderHeaders());
+    if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+    const vs = json.versions || [];
+    if (!vs.length) { box.textContent = 'No published versions yet.'; return; }
+    box.innerHTML = '<strong style="color:#c9a84c">Published versions</strong>' + vs.map((v, i) =>
+      '<div class="row"><span>' + new Date(v.ts).toLocaleString() + ' · ' + (v.by || '') + ' · ' + (v.note || '') + (i === 0 ? ' (live)' : '') + '</span>' +
+      (i === 0 ? '' : '<button type="button" class="export-btn secondary" data-restore="' + v.id + '">Restore</button>') + '</div>').join('');
+    box.querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', () => restoreVersion(b.dataset.restore)));
+  } catch (e) { box.textContent = ''; }
+}
+
+async function restoreVersion(id) {
+  setSaveStatus('Restoring...');
+  const win = window.open('', '_blank');
+  try {
+    const { res, json } = await settingsCall({ action: 'builderRestore', versionId: id }, builderHeaders());
+    if (res.status === 403) { if (win) win.close(); showGate(); return; }
+    if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+    setSaveStatus('Restored. The live site now uses that earlier design.');
+    openLiveSite(win);
+    loadHistoryList();
+  } catch (e) { if (win) win.close(); setSaveStatus('Restore failed: ' + e.message, true); }
+}
+
+document.getElementById('btnUndoPublish').addEventListener('click', async () => {
+  if (!confirm('Undo the last publish? The live site goes back to the previously published design.')) return;
+  const btn = document.getElementById('btnUndoPublish');
+  btn.disabled = true;
+  setSaveStatus('Undoing...');
+  try {
+    const { res, json } = await settingsCall({ action: 'builderUndo' }, builderHeaders());
+    if (res.status === 403) { showGate(); return; }
+    if (!res.ok) throw new Error(json.error || 'HTTP ' + res.status);
+    setSaveStatus('Undone. The live site is back on the previous published design. Reload the builder to edit from it.');
+    loadHistoryList();
+  } catch (e) { setSaveStatus('Undo failed: ' + e.message, true); }
+  btn.disabled = false;
+});
+
 document.getElementById('btnSaveLive').addEventListener('click', async () => {
   const btn = document.getElementById('btnSaveLive');
   const prev = btn.textContent;
   btn.disabled = true;
   btn.textContent = 'Saving…';
   setSaveStatus('Saving design…');
+  // Open the tab now (inside the click) so pop-up blockers allow it; it is
+  // pointed at the live site once the publish succeeds.
+  const win = window.open('', '_blank');
 
   try {
-    // Grab the shared admin session (the builder is opened from /admin, which
-    // stores the Supabase session in localStorage on the same origin).
-    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-    const { data: { session } } = await supabase.auth.getSession();
-
-    if (!session || !session.access_token) {
-      setSaveStatus('Not signed in as admin. Open /admin.html, log in, then come back here to publish.', true);
-      btn.disabled = false;
-      btn.textContent = prev;
-      return;
-    }
-
-    const payload = { key: 'design_tokens', value: JSON.parse(JSON.stringify(state)) };
-    const res = await fetch('/api/settings', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + session.access_token
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(err.error || ('HTTP ' + res.status));
-    }
-
-    setSaveStatus('Saved & published! The live site now uses this design.');
+    const { res, json } = await settingsCall({ key: 'design_tokens', value: JSON.parse(JSON.stringify(state)) }, builderHeaders());
+    if (res.status === 403) { if (win) win.close(); showGate(); throw new Error('Enter your Site Builder PIN first.'); }
+    if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+    setSaveStatus('Saved & published! Opening the live site in a new tab.');
+    openLiveSite(win);
+    loadHistoryList();
   } catch (e) {
+    if (win && !win.closed && win.location.href === 'about:blank') win.close();
     setSaveStatus('Save failed: ' + (e && e.message ? e.message : String(e)), true);
   } finally {
     btn.disabled = false;

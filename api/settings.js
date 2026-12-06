@@ -12,7 +12,8 @@ const supabase = createClient(supabaseUrl, supabaseServiceKey, {
 });
 
 const { setCors } = require('../lib/cors');
-const { isAdminRequest } = require('../lib/requireAdmin');
+const { isAdminRequest, getAdminUser } = require('../lib/requireAdmin');
+const builder = require('../lib/builderGuard');
 
 // Settings change the site's email routing and name, so writes are
 // admin-only: a valid Supabase session token for a known admin email.
@@ -29,9 +30,31 @@ async function handler(req, res) {
   }
 
   if (req.method === 'POST' || req.method === 'PUT') {
-    if (!(await isAdminRequest(req))) {
+    const adminUser = await getAdminUser(req);
+    if (!adminUser) {
       return res.status(401).json({ error: 'Unauthorized - admin sign-in required to change settings' });
     }
+    const action = req.body && req.body.action;
+    // Site Builder second factor, history and undo (see lib/builderGuard.js).
+    if (action === 'builderOtpRequest') {
+      const r = await builder.requestOtp(adminUser);
+      return res.status(r.status).json(r.body);
+    }
+    if (action === 'builderOtpVerify') {
+      const r = await builder.verifyOtp(adminUser, req.body.code);
+      return res.status(r.status).json(r.body);
+    }
+    if (['builderCheck', 'builderHistory', 'builderUndo', 'builderRestore'].includes(action) ||
+        (req.body && req.body.key === 'design_tokens')) {
+      if (!builder.hasBuilderAccess(req, adminUser)) {
+        return res.status(403).json({ error: 'Site Builder PIN required', code: 'builder_pin_required' });
+      }
+      if (action === 'builderCheck') return res.status(200).json({ status: 'success' });
+      if (action === 'builderHistory') { const r = await builder.history(); return res.status(r.status).json(r.body); }
+      if (action === 'builderUndo') { const r = await builder.undo(adminUser); return res.status(r.status).json(r.body); }
+      if (action === 'builderRestore') { const r = await builder.restore(adminUser, req.body.versionId); return res.status(r.status).json(r.body); }
+    }
+    req.adminUser = adminUser;
     return updateSettings(req, res);
   }
 
@@ -106,6 +129,7 @@ async function updateSettings(req, res) {
       if (typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
         return res.status(400).json({ error: 'value must be a JSON object of design tokens' });
       }
+      const previousLive = await builder.readSetting('design_tokens');
       const { data, error } = await supabase
         .from('site_settings')
         .upsert([{
@@ -117,6 +141,7 @@ async function updateSettings(req, res) {
         .single();
 
       if (error) throw error;
+      await builder.recordPublish(req.adminUser, body.value, previousLive);
       return res.status(200).json({ status: 'success', data: data.value });
     }
 
