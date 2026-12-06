@@ -625,6 +625,7 @@
   .review-actions .btn { flex: 1; min-width: 180px; padding: 15px; font-size: 1rem; margin-top: 0; }
   .review-back { background: transparent; color: var(--gold); border: 2px solid var(--gold); }
   .review-back:hover { background: var(--gold); color: var(--black); }
+  .review-actions .form-submit { width: auto; }
   .form-message {
     text-align: center; padding: 16px; border-radius: 8px;
     margin-top: 24px; display: none; font-weight: 500;
@@ -1320,19 +1321,6 @@
       <button type="submit" class="btn form-submit" data-cms-key="btnSubmitApplication">Submit Application</button>
       <div class="form-message" id="formMessage"></div>
     </form>
-
-    <!-- Review-before-submit: summary is built client-side only (POPIA) -->
-    <div class="review-overlay" id="applicationReview" role="dialog" aria-modal="true" aria-labelledby="applicationReviewTitle">
-      <div class="review-modal">
-        <h3 id="applicationReviewTitle" data-cms-key="reviewTitle">Review your application</h3>
-        <p class="review-note" data-cms-key="reviewNote">Please check everything below before sending. Nothing has been submitted yet.</p>
-        <table class="review-table"><tbody id="applicationReviewBody"></tbody></table>
-        <div class="review-actions">
-          <button type="button" class="btn review-back" id="reviewBackBtn" data-cms-key="reviewBtnBack">Back to edit</button>
-          <button type="button" class="btn form-submit" id="reviewConfirmBtn" data-cms-key="reviewBtnConfirm">Confirm and submit</button>
-        </div>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -1864,6 +1852,12 @@ function closeTellMeMore() {
 async function handleTellMeMoreSubmit(form) {
   const formData = new FormData(form);
   const data = Object.fromEntries(formData);
+  // favorite_candidate: the option value is the candidate's id; send the
+  // real name so the emails and the admin list show it (Eli, 6 Dec 2026).
+  const favSel = form.querySelector('#modalFavoriteCandidate');
+  if (favSel && favSel.selectedIndex > 0) {
+    data.favorite_candidate = favSel.options[favSel.selectedIndex].textContent;
+  }
   data.terms_accepted = data.terms_accepted === 'on';
 
   const msgEl = document.getElementById('modalFormMessage');
@@ -2608,6 +2602,21 @@ setInterval(setSiteName, 5000);
 })();
 </script>
 <!-- TELL ME MORE MODAL -->
+<!-- Review-before-submit: summary is built client-side only (POPIA).
+     Lives at body level: a fixed overlay inside a .reveal (transformed)
+     container would be positioned against that container, not the viewport. -->
+<div class="review-overlay" id="applicationReview" role="dialog" aria-modal="true" aria-labelledby="applicationReviewTitle">
+  <div class="review-modal">
+    <h3 id="applicationReviewTitle" data-cms-key="reviewTitle">Review your application</h3>
+    <p class="review-note" data-cms-key="reviewNote">Please check everything below before sending. Nothing has been submitted yet.</p>
+    <table class="review-table"><tbody id="applicationReviewBody"></tbody></table>
+    <div class="review-actions">
+      <button type="button" class="btn review-back" id="reviewBackBtn" data-cms-key="reviewBtnBack">Back to edit</button>
+      <button type="button" class="btn form-submit" id="reviewConfirmBtn" data-cms-key="reviewBtnConfirm">Confirm and submit</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal" id="tellMeMoreModal">
   <div class="modal-content">
     <button class="modal-close" id="tellMeMoreClose" aria-label="Close">&times;</button>
