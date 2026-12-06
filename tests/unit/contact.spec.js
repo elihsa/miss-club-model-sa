@@ -83,12 +83,12 @@ describe('POST /api/contact', () => {
     expect(r.code).toBe(200);
     expect(sent.length).toBe(2);
     expect(sent[0].to).toBe('recipient@test.invalid');
-    expect(sent[0].replyTo).toBe('person@example.com');
+    expect(sent[0].reply_to).toBe('person@example.com');
     expect(sent[0].html).toContain('Hello &lt;b&gt;there&lt;/b&gt;');
     expect(sent[0].subject).toContain('Venue Partnership');
     // auto-reply goes to the person who submitted, replies reach the site contact
     expect(sent[1].to).toBe('person@example.com');
-    expect(sent[1].replyTo).toBe('recipient@test.invalid');
+    expect(sent[1].reply_to).toBe('recipient@test.invalid');
     expect(sent[1].subject).toContain('Miss Club Model SA');
   });
   test('honeypot sends nothing', async () => {
