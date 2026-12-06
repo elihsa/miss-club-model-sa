@@ -174,6 +174,9 @@ async function submitApplication(req, res) {
       });
     }
 
+    // Empty optional numerics arrive as ''; integer columns reject '' (22P02).
+    ['height'].forEach(k => { if (data[k] === '') data[k] = null; });
+
     // Minimum age 18+ (Terms & Conditions and Privacy Policy state 18+;
     // QA finding 1 Dec 2026: no age check existed). dob arrives as dob (snake)
     // or dob already camel-normalised by the client.

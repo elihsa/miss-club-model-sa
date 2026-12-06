@@ -177,7 +177,7 @@ async function submitOrganizer(req, res) {
         venue_address: body.venue_address,
         website_url: body.website_url,
         venue_description: body.venue_description,
-        capacity: body.capacity,
+        capacity: body.capacity === '' || body.capacity === undefined ? null : body.capacity,
         equipment: body.equipment,
         availability: body.availability,
         instagram: body.instagram,
