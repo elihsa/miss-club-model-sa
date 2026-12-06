@@ -49,7 +49,10 @@ describe('API Endpoints Contract', () => {
       expect(res.ok).toBe(true);
       const json = await res.json();
       expect(Array.isArray(json)).toBe(true);
-      const PRIVATE_FIELDS = ['email', 'phone', 'dob', 'address', 'height', 'occupation', 'education', 'instagram', 'talent', 'fullbody_url', 'video_url', 'emergency_name', 'emergency_phone', 'terms', 'media_release', 'headshot_name', 'headshot_type', 'headshot_size', 'fullbody_name', 'fullbody_type', 'fullbody_size', 'video_name', 'video_type', 'video_size'];
+      // Applicant PII stays server-side. The pageant-profile fields the public
+      // profile page renders (height, occupation, education, talent, instagram,
+      // fullbody_url) are deliberately public - see SPEC 2026-12-06 entry.
+      const PRIVATE_FIELDS = ['email', 'phone', 'dob', 'address', 'video_url', 'emergency_name', 'emergency_phone', 'terms', 'media_release', 'headshot_name', 'headshot_type', 'headshot_size', 'fullbody_name', 'fullbody_type', 'fullbody_size', 'video_name', 'video_type', 'video_size'];
       for (const row of json) {
         for (const field of PRIVATE_FIELDS) {
           expect(row).not.toHaveProperty(field);
