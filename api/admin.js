@@ -70,6 +70,9 @@ async function handler(req, res) {
       if (action === 'listUsers') {
         return listAdminUsers(req, res);
       }
+      if (action === 'exportSponsorClicks') {
+        return exportSponsorClicks(req, res);
+      }
       return res.status(200).json({ status: 'success', message: 'Admin API operational' });
     case 'POST':
       if (action === 'listUsers') {
@@ -110,6 +113,9 @@ async function handler(req, res) {
       }
       if (action === 'doorList') {
         return doorList(req, res, req.body);
+      }
+      if (action === 'purgeSponsorClicks') {
+        return purgeSponsorClicks(req, res);
       }
       return res.status(400).json({ error: 'Invalid action' });
     case 'DELETE':
@@ -739,6 +745,59 @@ async function deleteAdminUser(req, res) {
   if (error) throw error;
 
   return res.status(200).json({ status: 'success', message: 'User deleted' });
+}
+
+// Sponsor click log export + retention purge (Eli, 6 Dec 2026; POPIA 90-day retention).
+function csvCell(v) {
+  const s = v === null || v === undefined ? '' : String(v);
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+
+async function exportSponsorClicks(req, res) {
+  try {
+    const { data, error } = await supabase
+      .from('sponsor_clicks')
+      .select('clicked_at, sponsor_id, page, referrer, ip, user_agent, sponsors(name)')
+      .order('clicked_at', { ascending: false })
+      .limit(10000);
+    if (error) throw error;
+
+    const header = 'clicked_at,sponsor_name,sponsor_id,page,referrer,ip,user_agent';
+    const lines = (data || []).map(r => [
+      r.clicked_at,
+      r.sponsors ? r.sponsors.name : '',
+      r.sponsor_id,
+      r.page,
+      r.referrer,
+      r.ip,
+      r.user_agent
+    ].map(csvCell).join(','));
+    const csv = header + '\n' + lines.join('\n') + '\n';
+
+    const day = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="sponsor-clicks-${day}.csv"`);
+    return res.status(200).send(csv);
+  } catch (error) {
+    console.error('Export sponsor clicks error:', error);
+    return res.status(500).json({ error: error.message });
+  }
+}
+
+async function purgeSponsorClicks(req, res) {
+  try {
+    const cutoff = new Date(Date.now() - 90 * 24 * 3600 * 1000).toISOString();
+    const { data, error } = await supabase
+      .from('sponsor_clicks')
+      .delete()
+      .lt('clicked_at', cutoff)
+      .select('id');
+    if (error) throw error;
+    return res.status(200).json({ status: 'success', deleted: (data || []).length, cutoff });
+  } catch (error) {
+    console.error('Purge sponsor clicks error:', error);
+    return res.status(500).json({ error: error.message });
+  }
 }
 
 module.exports = handler;

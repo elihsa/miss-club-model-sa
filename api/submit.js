@@ -61,6 +61,8 @@ function handler(req, res) {
   if (req.query && req.query.form === 'contact') return require('../lib/contactHandler')(req, res);
   // Ticket purchases share this function to stay under the 12-function limit.
   if (req.query && req.query.form === 'tickets') return require('../lib/ticketsHandler')(req, res);
+  // Sponsor click-through logging shares this function too (12-function limit).
+  if (req.query && req.query.form === 'sponsor-click') return require('../lib/sponsorClickHandler')(req, res);
   setCors(req, res);
 
   if (req.method === 'OPTIONS') {

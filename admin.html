@@ -467,6 +467,10 @@ setTimeout(function () {
         <option value="name">Name A-Z</option>
       </select>
     </div>
+    <div class="toolbar-right" id="sponsorClicksTools" style="display:none">
+      <button class="action-btn" onclick="exportSponsorClicks()">Export Sponsor Clicks (CSV)</button>
+      <button class="action-btn" onclick="purgeSponsorClicks()" title="POPIA retention: clicks are kept for 90 days">Purge Clicks Older Than 90 Days</button>
+    </div>
   </div>
 
   <!-- TABLE -->
@@ -1390,6 +1394,7 @@ document.querySelectorAll('.tab-btn').forEach(btn => {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     currentTable = btn.dataset.table;
+    document.getElementById('sponsorClicksTools').style.display = currentTable === 'sponsors' ? 'flex' : 'none';
     loadSortState(); // Load sort state for this table
     loadData();
   });
@@ -1417,6 +1422,39 @@ function escapeHtml(value) {
 }
 
 // Door Check: scan/type a ticket code, admit once, reject replays.
+async function exportSponsorClicks() {
+  try {
+    const res = await fetch('/api/admin?action=exportSponsorClicks', {
+      headers: { 'Authorization': 'Bearer ' + (await getAccessToken()) }
+    });
+    if (!res.ok) { alert('Export failed (' + res.status + ')'); return; }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sponsor-clicks.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    alert('Export failed: ' + err.message);
+  }
+}
+
+async function purgeSponsorClicks() {
+  if (!confirm('Delete sponsor click records older than 90 days? This cannot be undone. Export first if you need proof for sponsors.')) return;
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (await getAccessToken()) },
+      body: JSON.stringify({ action: 'purgeSponsorClicks' })
+    });
+    const r = await res.json();
+    alert(res.ok ? `Deleted ${r.deleted} click record(s) older than 90 days.` : ('Purge failed: ' + (r.error || res.status)));
+  } catch (err) {
+    alert('Purge failed: ' + err.message);
+  }
+}
+
 async function doorCheckSubmit() {
   const input = document.getElementById('doorCheckCode');
   const out = document.getElementById('doorCheckResult');

@@ -2526,8 +2526,10 @@ async function loadSponsors() {
       const content = s.logo_url
         ? `<img src="${s.logo_url}" alt="${s.name || 'Sponsor'}" loading="lazy">`
         : `<span>${s.name || 'Sponsor'}</span>`;
+      // Click-through goes through the logger, which records the click
+      // server-side (time, IP, UA, referrer, page) and redirects (Eli, 6 Dec).
       const inner = s.website_url
-        ? `<a href="${s.website_url}" target="_blank" rel="noopener" title="${s.name || ''}">${content}</a>`
+        ? `<a href="/api/sponsor-click?id=${s.id}&page=home" target="_blank" rel="noopener" title="${s.name || ''}">${content}</a>`
         : content;
       return `<div class="sponsor-item${tierClass}${s.logo_url ? '' : ' no-logo'}">${inner}</div>`;
     }).join('');
