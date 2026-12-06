@@ -344,8 +344,9 @@
     .detail-avatar { width: 100%; height: 200px; }
   }
 </style>
-<link rel="stylesheet" href="/assets/admin-polish.css?v=4"> <!-- MC-ADMIN-POLISH -->
+<link rel="stylesheet" href="/assets/admin-polish.css?v=5"> <!-- MC-ADMIN-POLISH -->
 <script src="/assets/stars.js" defer></script>
+<script src="/assets/coltools-core.js" defer></script>
 </head>
 <body>
 
@@ -1593,11 +1594,13 @@ document.getElementById('doorListLoadBtn').addEventListener('click', async () =>
       return;
     }
     msg.textContent = result.tickets.length + ' ticket' + (result.tickets.length === 1 ? '' : 's') + ' to admit.';
-    wrap.innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:0.9rem;">' +
-      '<tr style="color:var(--gold); text-align:left;"><th style="padding:6px;">Attendee</th><th style="padding:6px;">Tier</th><th style="padding:6px;">Code</th><th style="padding:6px;">Status</th></tr>' +
+    wrap.innerHTML = '<table style="width:100%; border-collapse:collapse; font-size:0.9rem;"><thead>' +
+      '<tr style="color:var(--gold); text-align:left;"><th style="padding:6px;">Attendee</th><th style="padding:6px;">Tier</th><th style="padding:6px;">Code</th><th style="padding:6px;">Status</th></tr></thead><tbody>' +
       result.tickets.map(t =>
         `<tr style="border-top:1px solid #333;"><td style="padding:6px;">${escapeHtml(t.attendee)}</td><td style="padding:6px;">${escapeHtml(t.tier || '')}</td><td style="padding:6px; color:var(--gold);">${escapeHtml(t.code)}</td><td style="padding:6px;">${t.status === 'checked_in' ? 'already in' : 'to admit'}</td></tr>`
-      ).join('') + '</table>';
+      ).join('') + '</tbody></table>';
+    // Standing table rule: sort by header click, show/hide columns, drag to reorder.
+    if (window.enhanceTables) window.enhanceTables(wrap, 'missclub-admin');
     printBtn.style.display = 'inline-flex';
   } catch (err) {
     msg.style.color = '#e07d7d'; msg.textContent = err.message;

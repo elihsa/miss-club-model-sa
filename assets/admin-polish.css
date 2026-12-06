@@ -70,3 +70,14 @@ select option:checked {
   font-weight: 600;
 }
 select option:disabled { color: #777; }
+
+/* Column tools (assets/coltools-core.js): sort by header click, show/hide, drag to reorder */
+.ct-bar { position: relative; display: flex; justify-content: flex-end; margin-bottom: 8px; }
+.ct-btn { background: transparent; color: var(--gold, #c9a84c); border: 1px solid var(--gold-dark, #8b6914); border-radius: 8px; padding: 6px 12px; cursor: pointer; font-size: 0.85rem; }
+.ct-btn:hover { border-color: var(--gold, #c9a84c); }
+.ct-menu { position: absolute; top: 100%; right: 0; z-index: 50; min-width: 180px; background: #141414; border: 1px solid var(--gold-dark, #8b6914); border-radius: 8px; padding: 8px 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.5); }
+.ct-menu-item { display: block; padding: 4px 0; color: var(--cream, #f5f0e8); font-size: 0.85rem; cursor: pointer; }
+.ct-th { cursor: pointer; user-select: none; white-space: nowrap; }
+.ct-th.ct-over { outline: 2px dashed var(--gold, #c9a84c); outline-offset: -2px; }
+.ct-th.ct-dragging { opacity: 0.5; }
+.ct-arrow { color: var(--gold-light, #f0d878); }
