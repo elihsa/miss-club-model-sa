@@ -55,6 +55,7 @@ async function getEmailSettings() {
 
 const { setCors } = require('../lib/cors');
 const { EMAIL_FROM } = require('../lib/emailFrom');
+const { sendAutoReply } = require('../lib/autoReply');
 
 function handler(req, res) {
   setCors(req, res);
@@ -73,37 +74,18 @@ function handler(req, res) {
 async function sendUserConfirmationEmail(emailData) {
   if (!resendClient) return;
 
-  const subject = `📬 You're on the list for ${emailData.event_name}!`;
-  const html = `
-    <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #c9a84c;">🎭 Thanks for Your Interest!</h2>
-      <p><strong>Dear ${emailData.full_name || 'Friend'},</strong></p>
-      <p>You've been added to the mailing list for <strong>${emailData.event_name}</strong>.</p>
-      <p>We'll keep you updated on:</p>
-      <ul>
-        <li>📅 Event timing and schedule</li>
-        <li>🎫 Ticket release dates and pricing</li>
-        <li>🎯 Candidate announcements${emailData.favorite_candidate ? ` (including ${emailData.favorite_candidate})` : ''}</li>
-        <li>📍 Venue details and directions</li>
-      </ul>
-      <p>If you have any questions, feel free to reach out.</p>
-      <hr style="border-color: #c9a84c;">
-      <p><a href="https://missclubmodel.vercel.app" style="background: #c9a84c; color: #0a0a0a; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block;">Visit Miss Club Model SA</a></p>
-    </div>
-  `;
-
-  try {
-    const sendResult = await resendClient.emails.send({
-      from: EMAIL_FROM,
-      to: emailData.email,
-      subject,
-      html,
-    });
-    if (sendResult && sendResult.error) { throw new Error('Resend API error: ' + (sendResult.error.message || JSON.stringify(sendResult.error))); }
-    console.log('Event interest confirmation sent to:', emailData.email);
-  } catch (error) {
-    console.error('Failed to send confirmation email:', error.message);
-  }
+  // Submitter auto-reply (CMS keys emailConfirmInterestSubject / emailConfirmInterestBody)
+  await sendAutoReply((msg) => resendClient.emails.send(msg), {
+    to: emailData.email,
+    keyBase: 'emailConfirmInterest',
+    vars: {
+      name: emailData.full_name || 'Friend',
+      event: emailData.event_name,
+      candidate: emailData.favorite_candidate ? ` (including ${emailData.favorite_candidate})` : ''
+    },
+    fallbackSubject: 'You are on the list for {event}',
+    fallbackBody: 'Dear {name},\n\nYou have been added to the mailing list for {event}. We will keep you updated on event timing, ticket release dates and pricing, candidate announcements{candidate}, and venue details.\n\nIf you have any questions, simply reply to this email.',
+  });
 }
 
 async function sendAdminNotification(emailData, settings) {

@@ -1,5 +1,6 @@
 // Contact form handler: local stub mailer only, nothing is ever sent.
 const handler = require('../../lib/contactHandler');
+const cmsContent = require('../../lib/cmsContent');
 
 function call(body, method = 'POST') {
   return new Promise((resolve) => {
@@ -21,6 +22,7 @@ describe('POST /api/contact', () => {
     sent = [];
     handler._setMailer({ send: async (m) => { sent.push(m); return {}; } });
     handler._setSettings(async () => null);
+    cmsContent._setContent({}); // no network in tests: empty CMS, handler defaults apply
     process.env.CONTACT_RECIPIENT_EMAIL = 'recipient@test.invalid';
   });
   afterEach(() => { delete process.env.CONTACT_RECIPIENT_EMAIL; });
@@ -49,7 +51,8 @@ describe('POST /api/contact', () => {
     delete process.env.CONTACT_RECIPIENT_EMAIL;
     handler._setSettings(async () => null);
     await call(good);
-    expect(sent[1].to).toBe('elihsa@gmail.com');
+    // each successful call sends the admin notification plus the submitter auto-reply
+    expect(sent[2].to).toBe('elihsa@gmail.com');
   });
   test('settings read error fails closed: 503, nothing sent, no fallback', async () => {
     handler._setSettings(async () => { throw new Error('db down'); });
@@ -75,14 +78,18 @@ describe('POST /api/contact', () => {
     expect((await call(good)).code).toBe(503);
     expect(sent.length).toBe(0);
   });
-  test('sends one escaped email to the configured recipient with reply-to', async () => {
+  test('sends the admin email plus a submitter auto-reply with the site contact as reply-to', async () => {
     const r = await call(good);
     expect(r.code).toBe(200);
-    expect(sent.length).toBe(1);
+    expect(sent.length).toBe(2);
     expect(sent[0].to).toBe('recipient@test.invalid');
     expect(sent[0].replyTo).toBe('person@example.com');
     expect(sent[0].html).toContain('Hello &lt;b&gt;there&lt;/b&gt;');
     expect(sent[0].subject).toContain('Venue Partnership');
+    // auto-reply goes to the person who submitted, replies reach the site contact
+    expect(sent[1].to).toBe('person@example.com');
+    expect(sent[1].replyTo).toBe('recipient@test.invalid');
+    expect(sent[1].subject).toContain('Miss Club Model SA');
   });
   test('honeypot sends nothing', async () => {
     expect((await call({ ...good, website: 'spam' })).code).toBe(200);

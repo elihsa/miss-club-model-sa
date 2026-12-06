@@ -55,6 +55,7 @@ async function getEmailSettings() {
 
 const { setCors } = require('../lib/cors');
 const { EMAIL_FROM } = require('../lib/emailFrom');
+const { sendAutoReply } = require('../lib/autoReply');
 
 function handler(req, res) {
   setCors(req, res);
@@ -74,38 +75,22 @@ async function sendUserConfirmationEmail(emailData) {
   if (!resendClient) return;
 
   const settings = await getEmailSettings();
-  const signature = settings.event_signature || '';
 
-  const subject = `🎟️ Event Registration Confirmation - ${emailData.event_name}`;
-  const html = `
-    <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #c9a84c;">🎭 Event Registration Confirmed!</h2>
-      <p><strong>Dear ${emailData.full_name},</strong></p>
-      <p>Thank you for registering for <strong>${emailData.event_name}</strong>!</p>
-      <p><strong>Event Details:</strong></p>
-      <p>📅 Date: ${emailData.event_date || 'N/A'}</p>
-      <p>📍 Location: ${emailData.event_location || 'N/A'}</p>
-      <p>💰 Price: R250 per person</p>
-      <p>🎯 Candidates: ${emailData.favorite_candidate ? emailData.favorite_candidate : 'See candidates on the event page'}</p>
-      <p>📧 Keep this email as your confirmation.</p>
-      <hr style="border-color: #c9a84c;">
-      ${signature ? `<div style="margin-top:20px; padding-top:20px; border-top:1px solid #c9a84c;">${signature.replace(/\\n/g, '<br>')}</div>` : ''}
-      <p><a href="https://missclubmodel.vercel.app" style="background: #c9a84c; color: #0a0a0a; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block;">Back to Miss Club Model SA</a></p>
-    </div>
-  `;
-
-  try {
-    const sendResult = await resendClient.emails.send({
-      from: EMAIL_FROM,
-      to: emailData.email,
-      subject,
-      html,
-    });
-    if (sendResult && sendResult.error) { throw new Error('Resend API error: ' + (sendResult.error.message || JSON.stringify(sendResult.error))); }
-    console.log('User confirmation email sent to:', emailData.email);
-  } catch (error) {
-    console.error('Failed to send user confirmation email:', error.message);
-  }
+  // Submitter auto-reply (CMS keys emailConfirmRegisterSubject / emailConfirmRegisterBody)
+  await sendAutoReply((msg) => resendClient.emails.send(msg), {
+    to: emailData.email,
+    keyBase: 'emailConfirmRegister',
+    vars: {
+      name: emailData.full_name,
+      event: emailData.event_name,
+      date: emailData.event_date || 'To be confirmed',
+      location: emailData.event_location || 'To be confirmed',
+      candidate: emailData.favorite_candidate || ''
+    },
+    fallbackSubject: 'Event registration confirmed - {event}',
+    fallbackBody: 'Dear {name},\n\nThank you for registering for {event}.\n\nDate: {date}\nLocation: {location}\n\nKeep this email as your confirmation.',
+    signature: settings.event_signature || ''
+  });
 }
 
 async function sendAdminNotification(emailData, settings) {

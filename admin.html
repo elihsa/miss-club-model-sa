@@ -345,6 +345,7 @@
   }
 </style>
 <link rel="stylesheet" href="/assets/admin-polish.css?v=4"> <!-- MC-ADMIN-POLISH -->
+<script src="/assets/stars.js" defer></script>
 </head>
 <body>
 
@@ -2426,6 +2427,7 @@ async function viewRecord(id) {
     }
     // Add action buttons for tables that support status updates
     const status = record.status || 'pending';
+    const schema = tableSchemas[currentTable];
     const allowedStatusTables = ['event_organizers', 'applications', 'candidates', 'interested_parties'];
     if (allowedStatusTables.includes(currentTable) && schema.hasStatus) {
       html += `

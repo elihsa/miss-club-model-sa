@@ -55,6 +55,7 @@ async function getEmailSettings() {
 
 const { setCors } = require('../lib/cors');
 const { EMAIL_FROM } = require('../lib/emailFrom');
+const { sendAutoReply } = require('../lib/autoReply');
 
 function handler(req, res) {
   // /api/contact is rewritten here (vercel.json) to stay under the 12 function limit.
@@ -117,34 +118,16 @@ async function sendUserConfirmationEmail(emailData) {
   if (!resendClient) return;
 
   const settings = await getEmailSettings();
-  const signature = settings.candidate_signature || '';
 
-  const subject = '👑 Application Received - Miss Club Model SA';
-  const html = `
-    <div style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #c9a84c;">🎭 Application Confirmed!</h2>
-      <p><strong>Dear ${emailData.full_name},</strong></p>
-      <p>Thank you for applying to <strong>Miss Club Model SA</strong>!</p>
-      <p>We've received your application${emailData.event_name ? ` for <strong>${emailData.event_name}</strong>` : ''}.</p>
-      <p>Our team will review your submission and contact you within 5-7 business days.</p>
-      <hr style="border-color: #c9a84c;">
-      ${signature ? `<div style="margin-top:20px; padding-top:20px; border-top:1px solid #c9a84c;">${signature.replace(/\n/g, '<br>')}</div>` : ''}
-      <p><a href="https://missclubmodel.vercel.app" style="background: #c9a84c; color: #0a0a0a; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block;">Visit Miss Club Model SA</a></p>
-    </div>
-  `;
-
-  try {
-    const sendResult = await resendClient.emails.send({
-      from: EMAIL_FROM,
-      to: emailData.email,
-      subject,
-      html,
-    });
-    if (sendResult && sendResult.error) { throw new Error('Resend API error: ' + (sendResult.error.message || JSON.stringify(sendResult.error))); }
-    console.log('User confirmation email sent to:', emailData.email);
-  } catch (error) {
-    console.error('Failed to send user confirmation email:', error.message);
-  }
+  // Submitter auto-reply (CMS keys emailConfirmApplySubject / emailConfirmApplyBody)
+  await sendAutoReply((msg) => resendClient.emails.send(msg), {
+    to: emailData.email,
+    keyBase: 'emailConfirmApply',
+    vars: { name: emailData.full_name, event: emailData.event_name ? ` for ${emailData.event_name}` : '' },
+    fallbackSubject: 'Application received - Miss Club Model SA',
+    fallbackBody: 'Dear {name},\n\nThank you for applying to Miss Club Model SA. We have received your application{event}.\n\nOur team will review your submission and contact you within 5-7 business days.',
+    signature: settings.candidate_signature || ''
+  });
 }
 
 async function submitApplication(req, res) {

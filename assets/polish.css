@@ -98,11 +98,11 @@ section:not(.hero):not(.spotlight-section)::before {
 /* Venue Partner: the framed second text block is removed */
 .venue-intro { display: none !important; }
 
-/* Twinkling gold stars (replaces the side flares, Eli 1 Dec 2026): two tiled layers of tiny dots that
-   fade in and out at different speeds. Pure CSS, opacity only (no repaint), static for reduced motion. */
+/* Gold star field (replaces the side flares, Eli 1 Dec 2026): two static tiled layers of tiny
+   dots as the base sky; assets/stars.js adds individually twinkling stars on top (6 Dec 2026 -
+   the whole field breathing at once read as pulsing, not twinkling). */
 body::before, body::after {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; filter: none !important;
-  animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate;
 }
 body::before {
   background-image:
@@ -112,7 +112,7 @@ body::before {
     radial-gradient(1px 1px at 90px 310px, rgba(255,235,170,.8), transparent 100%),
     radial-gradient(1.2px 1.2px at 340px 70px, rgba(240,205,110,.85), transparent 100%) !important;
   background-size: 380px 340px !important; background-repeat: repeat !important; background-position: 0 0 !important;
-  animation-name: mcTwinkleA; animation-duration: 4.5s;
+  opacity: .55;
 }
 body::after {
   background-image:
@@ -122,12 +122,20 @@ body::after {
     radial-gradient(1.3px 1.3px at 320px 300px, rgba(255,235,170,.85), transparent 100%),
     radial-gradient(1px 1px at 200px 20px, rgba(240,205,110,.8), transparent 100%) !important;
   background-size: 460px 390px !important; background-repeat: repeat !important;
-  animation-name: mcTwinkleB; animation-duration: 6.5s;
+  opacity: .4;
 }
-@keyframes mcTwinkleA { from { opacity: .25; } to { opacity: 1; } }
-@keyframes mcTwinkleB { from { opacity: 1; } to { opacity: .2; } }
-@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none !important; opacity: .6; } }
 @media (max-width: 767px) { body::after { display: none; } }
+
+/* Individual twinkling stars, spawned by assets/stars.js: each dot flickers on its
+   own duration/delay/minimum (--tw-d, --tw-delay, --tw-min). No JS -> only the
+   static layers above show. */
+#mc-stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+.mc-star {
+  position: absolute; border-radius: 50%; opacity: var(--tw-min, .2);
+  background: radial-gradient(circle, rgba(255,240,190,.95), rgba(240,205,110,.55) 55%, transparent 75%);
+  animation: mcStarTwinkle var(--tw-d, 4s) ease-in-out var(--tw-delay, 0s) infinite alternate;
+}
+@keyframes mcStarTwinkle { from { opacity: var(--tw-min, .2); } to { opacity: 1; } }
 
 /* Any section that still had a grey panel (e.g. Venue Partner on the events page) is black like the rest */
 section:not(.hero), footer, .venue-section, #venue-partner { background: transparent !important; }
