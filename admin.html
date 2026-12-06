@@ -2364,7 +2364,7 @@ async function viewRecord(id) {
     // Standard detail view for other tables (event_organizers, etc.)
     for (const [key, value] of Object.entries(record)) {
       if (value === null || value === undefined) continue;
-      if (key === 'headshot_url' || key === 'fullbody_url' || key === 'video_url' || key === 'poster_url') {
+      if (key === 'headshot_url' || key === 'fullbody_url' || key === 'video_url' || key === 'poster_url' || key === 'floor_plan_url' || key === 'media_url') {
         html += `<div class="modal-row"><span class="modal-label">${key}</span><span class="modal-value"><a href="${value}" target="_blank">${value}</a></span></div>`;
       } else {
         html += `<div class="modal-row"><span class="modal-label">${key}</span><span class="modal-value">${value}</span></div>`;

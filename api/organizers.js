@@ -87,6 +87,10 @@ async function sendOrganizerNotification(emailData, settings) {
       <p><strong>Phone:</strong> ${emailData.phone || 'N/A'}</p>
       <p><strong>Venue:</strong> ${emailData.venue_name}</p>
       <p><strong>Location:</strong> ${emailData.venue_location}</p>
+      ${emailData.manager_name ? `<p><strong>Venue Manager:</strong> ${emailData.manager_name}${emailData.manager_phone ? ' · ' + emailData.manager_phone : ''}${emailData.manager_email ? ' · ' + emailData.manager_email : ''}</p>` : ''}
+      ${(emailData.instagram || emailData.facebook || emailData.tiktok) ? `<p><strong>Socials:</strong> ${[emailData.instagram, emailData.facebook, emailData.tiktok].filter(Boolean).join(' · ')}</p>` : ''}
+      ${emailData.floor_plan_url ? `<p><strong>Floor Plan:</strong> <a href="${emailData.floor_plan_url}">${emailData.floor_plan_name || 'View'}</a></p>` : ''}
+      ${emailData.media_url ? `<p><strong>Photos/Video:</strong> <a href="${emailData.media_url}">${emailData.media_name || 'View'}</a></p>` : ''}
       <p><strong>Submitted:</strong> ${new Date(emailData.created_at).toLocaleString()}</p>
       <hr style="border-color: #c9a84c;">
       <p><a href="https://missclubmodel.vercel.app/admin" style="background: #c9a84c; color: #0a0a0a; padding: 10px 20px; text-decoration: none; border-radius: 4px; display: inline-block;">View in Admin Dashboard</a></p>
@@ -176,6 +180,17 @@ async function submitOrganizer(req, res) {
         capacity: body.capacity,
         equipment: body.equipment,
         availability: body.availability,
+        instagram: body.instagram,
+        facebook: body.facebook,
+        tiktok: body.tiktok,
+        manager_name: body.manager_name,
+        manager_phone: body.manager_phone,
+        manager_email: body.manager_email,
+        floor_plan_url: body.floor_plan_url,
+        floor_plan_name: body.floor_plan_name,
+        media_url: body.media_url,
+        media_name: body.media_name,
+        media_type: body.media_type,
         terms_accepted: body.terms_accepted === 'on' || body.terms_accepted === true,
         status: 'pending',
         created_at: new Date().toISOString()
@@ -195,6 +210,16 @@ async function submitOrganizer(req, res) {
       phone: body.phone,
       venue_name: body.venue_name,
       venue_location: body.venue_location,
+      manager_name: body.manager_name,
+      manager_phone: body.manager_phone,
+      manager_email: body.manager_email,
+      instagram: body.instagram,
+      facebook: body.facebook,
+      tiktok: body.tiktok,
+      floor_plan_url: body.floor_plan_url,
+      floor_plan_name: body.floor_plan_name,
+      media_url: body.media_url,
+      media_name: body.media_name,
       created_at: new Date().toISOString()
     }, settings).catch(err => console.error('Email send error:', err));
 

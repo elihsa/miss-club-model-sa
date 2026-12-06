@@ -188,6 +188,11 @@ async function submitApplication(req, res) {
       }
     }
 
+    // "All Events (General Application)" arrives as event_id 'all'; the
+    // applications.event_id column is uuid, so store NULL for a general
+    // application (QA 6 Dec 2026: submitting with 'all' failed 22P02).
+    if (data.event_id === 'all' || data.event_id === '') data.event_id = null;
+
     // Add timestamp
     data.created_at = new Date().toISOString();
     // Default status for new applications

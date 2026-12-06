@@ -1388,6 +1388,52 @@
             <input type="text" name="availability" placeholder="e.g. Weekends, March - May 2027" data-cms-key="venuePlaceholderAvailability">
           </div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label data-cms-key="venueLabelManagerName">Venue Manager Name</label>
+            <input type="text" name="manager_name" placeholder="Manager's full name" data-cms-key="venuePlaceholderManagerName">
+          </div>
+          <div class="form-group">
+            <label data-cms-key="venueLabelManagerPhone">Venue Manager Phone</label>
+            <input type="tel" name="manager_phone" placeholder="+27 XX XXX XXXX" data-cms-key="venuePlaceholderManagerPhone">
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-cms-key="venueLabelManagerEmail">Venue Manager Email</label>
+          <input type="email" name="manager_email" placeholder="manager@yourvenue.co.za" data-cms-key="venuePlaceholderManagerEmail">
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label data-cms-key="venueLabelInstagram">Instagram</label>
+            <input type="text" name="instagram" placeholder="@yourvenue" data-cms-key="venuePlaceholderInstagram">
+          </div>
+          <div class="form-group">
+            <label data-cms-key="venueLabelFacebook">Facebook</label>
+            <input type="text" name="facebook" placeholder="facebook.com/yourvenue" data-cms-key="venuePlaceholderFacebook">
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-cms-key="venueLabelTiktok">TikTok</label>
+          <input type="text" name="tiktok" placeholder="@yourvenue" data-cms-key="venuePlaceholderTiktok">
+        </div>
+        <div class="form-group">
+          <label data-cms-key="venueLabelFloorPlan">Venue Floor Plan</label>
+          <div class="file-upload" onclick="document.getElementById('venueFloorPlan').click()">
+            <input type="file" id="venueFloorPlan" name="floor_plan" accept="image/*,application/pdf" onchange="handleFloorPlanUpload(this, 'floorPlanPreview', 'floorPlanName')">
+            <p data-cms-key="venueTextFloorPlan">📐 Click to upload floor plan (JPG/PNG, auto-resized, or PDF max 10MB)</p>
+            <p class="file-name" id="floorPlanName"></p>
+            <img id="floorPlanPreview" class="preview-thumb" style="display:none">
+          </div>
+        </div>
+        <div class="form-group">
+          <label data-cms-key="venueLabelMedia">Venue Photos or Video</label>
+          <div class="file-upload" onclick="document.getElementById('venueMedia').click()">
+            <input type="file" id="venueMedia" name="venue_media" accept="image/*,video/*" onchange="handleVenueMediaUpload(this, 'venueMediaPreview', 'venueMediaName')">
+            <p data-cms-key="venueTextMedia">🏞️ Click to upload a photo (auto-resized) or a short video (max 50MB)</p>
+            <p class="file-name" id="venueMediaName"></p>
+            <img id="venueMediaPreview" class="preview-thumb" style="display:none">
+          </div>
+        </div>
         <div class="form-group checkbox-group">
           <input type="checkbox" name="terms_accepted" required id="venueTerms">
           <label for="venueTerms" data-cms-key="venueTextTerms">By submitting, you agree to our venue partnership terms, Terms & Conditions, and Privacy Policy</label>
@@ -1665,6 +1711,48 @@ function handleVideoUpload(input, nameId) {
   nameEl.textContent = `✓ Selected: ${file.name} (${(file.size/1024/1024).toFixed(1)}MB)`;
 }
 
+// Venue partner uploads (Eli, 6 Dec 2026): floor plan (image auto-resized,
+// or PDF up to 10MB) and a venue photo (auto-resized) or short video.
+// Limits stay within the storage bucket's 50MB cap and free tier.
+const FLOOR_PLAN_MAX_MB = 10;
+
+function handleFloorPlanUpload(input, previewId, nameId) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.type === 'application/pdf') {
+    if (file.size > FLOOR_PLAN_MAX_MB * 1024 * 1024) {
+      alert(`Floor plan PDF must be under ${FLOOR_PLAN_MAX_MB}MB`);
+      input.value = '';
+      return;
+    }
+    document.getElementById(previewId).style.display = 'none';
+    document.getElementById(nameId).textContent = `✓ Ready: ${file.name} (${(file.size/1024/1024).toFixed(1)}MB)`;
+    return;
+  }
+  if (file.type.startsWith('image/')) {
+    handleImageUpload(input, previewId, nameId);
+    return;
+  }
+  alert('Floor plan must be an image (JPG/PNG) or a PDF');
+  input.value = '';
+}
+
+function handleVenueMediaUpload(input, previewId, nameId) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.type.startsWith('image/')) {
+    handleImageUpload(input, previewId, nameId);
+    return;
+  }
+  if (file.type.startsWith('video/')) {
+    document.getElementById(previewId).style.display = 'none';
+    handleVideoUpload(input, nameId);
+    return;
+  }
+  alert('Please choose a photo or a video');
+  input.value = '';
+}
+
 // ============================================
 // UPLOAD FILE TO SUPABASE STORAGE
 // ============================================
@@ -1809,6 +1897,8 @@ function renderEvents(events) {
 window.openTellMeMore = openTellMeMore;
 window.handleImageUpload = handleImageUpload;
 window.handleVideoUpload = handleVideoUpload;
+window.handleFloorPlanUpload = handleFloorPlanUpload;
+window.handleVenueMediaUpload = handleVenueMediaUpload;
 window.formatWebsiteUrl = formatWebsiteUrl;
 
 function openTellMeMore(eventId, eventName) {
@@ -2297,10 +2387,29 @@ document.getElementById('venueForm').addEventListener('submit', async function(e
   try {
     const formData = new FormData(this);
     const data = {};
+    const files = {};
     formData.forEach((value, key) => {
-      data[key] = value;
+      if (value instanceof File) {
+        files[key] = value;
+      } else {
+        data[key] = value;
+      }
     });
     data.terms_accepted = data.terms_accepted === 'on';
+
+    // Upload the floor plan and venue photo/video first (if selected)
+    if (files.floor_plan && files.floor_plan.size > 0) {
+      btn.textContent = 'Uploading floor plan...';
+      data.floor_plan_url = await uploadToSupabase(files.floor_plan, 'venue-partners');
+      data.floor_plan_name = files.floor_plan.name;
+    }
+    if (files.venue_media && files.venue_media.size > 0) {
+      btn.textContent = 'Uploading venue media...';
+      data.media_url = await uploadToSupabase(files.venue_media, 'venue-partners');
+      data.media_name = files.venue_media.name;
+      data.media_type = files.venue_media.type;
+    }
+    btn.textContent = 'Submitting...';
 
     const response = await fetch('/api/organizers', {
       method: 'POST',
@@ -2313,6 +2422,8 @@ document.getElementById('venueForm').addEventListener('submit', async function(e
       msgEl.className = 'form-message success';
       msgEl.textContent = '✓ Venue application submitted! Our team will review and contact you within 3-5 business days.';
       this.reset();
+      this.querySelectorAll('.preview-thumb').forEach(el => el.style.display = 'none');
+      this.querySelectorAll('.file-name').forEach(el => el.textContent = '');
       // Keep the success message on screen (QA finding 1 Dec 2026: it
       // disappeared after 3 seconds, before most users could read it).
       btn.textContent = 'Submit Venue Application';
