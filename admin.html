@@ -910,6 +910,7 @@ const tableSchemas = {
   applications: {
     title: 'Candidate Applications',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'full_name', label: 'Name', required: true, sortable: true },
       { key: 'dob', label: 'Date of Birth', sortable: true },
       { key: 'email', label: 'Email', required: true, sortable: true },
@@ -943,6 +944,7 @@ const tableSchemas = {
   interested_parties: {
     title: 'Event Registrations',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'full_name', label: 'Name', required: true, sortable: true },
       { key: 'email', label: 'Email', required: true, sortable: true },
       { key: 'phone', label: 'Phone', sortable: true },
@@ -958,6 +960,7 @@ const tableSchemas = {
   event_organizers: {
     title: 'Venue Partners',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'full_name', label: 'Contact Name', required: true, sortable: true },
       { key: 'email', label: 'Email', required: true, sortable: true },
       { key: 'phone', label: 'Phone', sortable: true },
@@ -974,6 +977,7 @@ const tableSchemas = {
   events: {
     title: 'Events',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'name', label: 'Event Name', required: true, sortable: true },
       { key: 'event_date', label: 'Date', required: true, sortable: true },
       { key: 'venue_capacity', label: 'Venue Capacity', sortable: true },
@@ -993,6 +997,7 @@ const tableSchemas = {
   ticket_orders: {
     title: 'Ticket Orders',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'reference', label: 'Reference', required: true, sortable: true },
       { key: 'buyer_name', label: 'Buyer', required: true, sortable: true },
       { key: 'buyer_email', label: 'Email', sortable: true },
@@ -1012,6 +1017,7 @@ const tableSchemas = {
   promo_codes: {
     title: 'Promo Codes',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'code', label: 'Code', sortable: true },
       { key: 'event_id', label: 'Event', sortable: true },
       { key: 'kind', label: 'Type', sortable: true },
@@ -1030,6 +1036,7 @@ const tableSchemas = {
   ticket_waitlist: {
     title: 'Ticket Waitlist',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'name', label: 'Name', sortable: true },
       { key: 'email', label: 'Email', sortable: true },
       { key: 'event_id', label: 'Event', sortable: true },
@@ -1060,6 +1067,7 @@ const tableSchemas = {
   event_interest_subscriptions: {
     title: 'Event Interest List (Tell Me More)',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'email', label: 'Email', required: true, sortable: true },
       { key: 'phone', label: 'Phone', sortable: true },
       { key: 'event_id', label: 'Event', sortable: true },
@@ -1076,6 +1084,7 @@ const tableSchemas = {
   sponsors: {
     title: 'Sponsors',
     allColumns: [
+      { key: 'id', label: 'ID', sortable: true },
       { key: 'name', label: 'Sponsor Name', required: true, sortable: true },
       { key: 'logo_url', label: 'Logo', sortable: false },
       { key: 'website_url', label: 'Website', sortable: false },
@@ -1985,7 +1994,11 @@ function renderTable() {
       } else if (colKey === 'event_id' && value) {
         const event = allRecords.find(e => e.id === value && currentTable === 'events') ||
                       eventCache?.find(e => e.id === value);
-        cellsHtml += `<td class="event-col">${event?.name || value}</td>`;
+        const shown = displayReference(value, event?.name || '');
+        cellsHtml += shown ? `<td class="event-col">${escapeHtml(shown)}</td>` : '<td class="empty-cell">—</td>';
+      } else if (colKey === 'favorite_candidate') {
+        const shown = displayReference(value, resolveCandidateName(value));
+        cellsHtml += shown ? `<td>${escapeHtml(shown)}</td>` : '<td class="empty-cell">—</td>';
       } else if (colKey === 'status') {
         cellsHtml += `<td><span class="status-badge status-${status}">${statusLabel(status)}</span></td>`;
       } else if (colKey === 'role') {
@@ -2245,6 +2258,31 @@ async function loadEventCache() {
 }
 loadEventCache();
 
+// Cache candidate names for favorite_candidate lookups (admin-only page, so
+// reading application rows here is fine; the public API is not used).
+let candidateCache = [];
+
+async function loadCandidateCache() {
+  const { data } = await supabase.from('applications').select('id, full_name');
+  candidateCache = data || [];
+}
+loadCandidateCache();
+
+// Ids are back-end values: people reading the admin pages see real names.
+// An unresolved uuid is shown as blank rather than as a raw hash.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function resolveEventName(id) {
+  return eventCache.find(e => e.id === id)?.name || '';
+}
+function resolveCandidateName(id) {
+  return candidateCache.find(c => c.id === id)?.full_name || '';
+}
+function displayReference(value, resolvedName) {
+  if (value === null || value === undefined || value === '') return '';
+  if (resolvedName) return resolvedName;
+  return UUID_RE.test(String(value)) ? '' : String(value);
+}
+
 // View record details - enhanced for candidates with carousel
 async function viewRecord(id) {
   const record = allRecords.find(r => r.id === id);
@@ -2276,7 +2314,7 @@ async function viewRecord(id) {
         displayValue = `<span class="status-badge status-${value}">${value}</span>`;
       } else if (key === 'event_id' && value) {
         const event = eventCache.find(e => e.id === value);
-        displayValue = event?.name || value;
+        displayValue = displayReference(value, event?.name || '') || '—';
       }
       
       detailGridHtml += `<div class="detail-field"><label>${label}</label><span>${displayValue}</span></div>`;
@@ -2344,13 +2382,13 @@ async function viewRecord(id) {
       <div class="detail-header" style="flex-direction:column; align-items:center; text-align:center;">
         <div class="detail-info" style="max-width:600px;">
           <h3>Event Interest Subscription</h3>
-          <div class="detail-email">${event?.name || record.event_id}</div>
+          <div class="detail-email">${displayReference(record.event_id, event?.name || '') || '—'}</div>
         </div>
       </div>
       <div class="detail-grid">
         <div class="detail-field"><label>Email</label><span>${record.email || '—'}</span></div>
         <div class="detail-field"><label>Phone</label><span>${record.phone || '—'}</span></div>
-        <div class="detail-field"><label>Favorite Candidate</label><span>${record.favorite_candidate || '—'}</span></div>
+        <div class="detail-field"><label>Favorite Candidate</label><span>${escapeHtml(displayReference(record.favorite_candidate, resolveCandidateName(record.favorite_candidate))) || '—'}</span></div>
         <div class="detail-field"><label>Status</label><span><span class="status-badge status-${subStatus}">${subStatus}</span></span></div>
         <div class="detail-field"><label>Subscribed</label><span>${record.subscribed_at ? new Date(record.subscribed_at).toLocaleString() : '—'}</span></div>
       </div>
@@ -2398,7 +2436,7 @@ async function viewRecord(id) {
       <div class="detail-header" style="flex-direction:column; align-items:center; text-align:center;">
         <div class="detail-info" style="max-width:600px;">
           <h3>Order ${record.reference || ''}</h3>
-          <div class="detail-email">${event?.name || record.event_id} · <span class="status-badge status-${orderStatus}">${orderStatus}</span></div>
+          <div class="detail-email">${displayReference(record.event_id, event?.name || '') || '—'} · <span class="status-badge status-${orderStatus}">${orderStatus}</span></div>
         </div>
       </div>
       <div class="detail-grid">
@@ -2419,10 +2457,15 @@ async function viewRecord(id) {
     // Standard detail view for other tables (event_organizers, etc.)
     for (const [key, value] of Object.entries(record)) {
       if (value === null || value === undefined) continue;
+      if (key === 'id') continue; // internal id: back-end only, not for reading
+      const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+      let shown = value;
+      if (key === 'event_id') shown = displayReference(value, resolveEventName(value)) || '—';
+      if (key === 'favorite_candidate') shown = displayReference(value, resolveCandidateName(value)) || '—';
       if (key === 'headshot_url' || key === 'fullbody_url' || key === 'video_url' || key === 'poster_url' || key === 'floor_plan_url' || key === 'media_url') {
-        html += `<div class="modal-row"><span class="modal-label">${key}</span><span class="modal-value"><a href="${value}" target="_blank">${value}</a></span></div>`;
+        html += `<div class="modal-row"><span class="modal-label">${label}</span><span class="modal-value"><a href="${value}" target="_blank">${value}</a></span></div>`;
       } else {
-        html += `<div class="modal-row"><span class="modal-label">${key}</span><span class="modal-value">${value}</span></div>`;
+        html += `<div class="modal-row"><span class="modal-label">${label}</span><span class="modal-value">${shown}</span></div>`;
       }
     }
     // Add action buttons for tables that support status updates
@@ -2676,6 +2719,7 @@ function editRecord(id) {
   let fieldsHtml = '';
   schema.allColumns.forEach(col => {
     if (col.key === 'created_at') return; // Don't edit created_at
+    if (col.key === 'id') return; // Internal id: back-end only, never edited
     const value = record[col.key] || '';
     if (col.key === 'status') {
       fieldsHtml += `
@@ -2857,8 +2901,20 @@ function editRecord(id) {
   }
 }
 
-editModalClose.addEventListener('click', () => editModal.classList.remove('show'));
-editModal.addEventListener('click', (e) => { if (e.target === editModal) editModal.classList.remove('show'); });
+function closeEditModal() {
+  editModal.classList.remove('show');
+  // Nested modal flow: when the editor was opened from the detail modal,
+  // closing it without saving (Cancel button or backdrop click) returns to
+  // that same record, matching the after-save behaviour.
+  if (editOpenedFromDetail) {
+    editOpenedFromDetail = false;
+    const id = currentRecordId;
+    if (allRecords.find(r => r.id === id)) viewRecord(id);
+  }
+}
+
+editModalClose.addEventListener('click', closeEditModal);
+editModal.addEventListener('click', (e) => { if (e.target === editModal) closeEditModal(); });
 
 // Save edit
 editForm.addEventListener('submit', async (e) => {
