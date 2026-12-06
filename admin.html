@@ -44,10 +44,10 @@
   nav a:hover { color: var(--gold); }
   .nav-actions { display: flex; gap: 10px; align-items: center; }
   .btn-logout {
-    background: var(--red); color: var(--cream); border: none; padding: 8px 16px;
+    background: transparent; color: var(--cream); border: 1px solid var(--gold-dark); padding: 8px 16px;
     border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 0.85rem;
   }
-  .btn-logout:hover { background: #c0392b; }
+  .btn-logout:hover { border-color: var(--gold); color: var(--gold); }
 
   /* MAIN */
   main { padding: 100px 40px 60px; max-width: 1600px; margin: 0 auto; }
@@ -156,11 +156,19 @@
   .role-select { background: #1a1a1a; color: var(--cream); border: 1px solid var(--gold-dark); border-radius: 4px; padding: 4px 8px; font-size: 0.75rem; font-family: inherit; cursor: pointer; }
   .action-btns { display: flex; gap: 6px; flex-wrap: wrap; }
   .action-btn { padding: 6px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.75rem; font-weight: 600; transition: all 0.2s; }
-  .btn-approve { background: var(--green); color: var(--black); }
-  .btn-decline { background: var(--orange); color: var(--black); }
-  .btn-delete { background: var(--red); color: var(--cream); }
-  .btn-view { background: var(--blue); color: var(--cream); }
-  .btn-edit { background: var(--gold); color: var(--black); }
+  /* Action buttons in the site's dark/gold palette: Approve is the primary gold
+     action; View is neutral dark; Edit is a gold outline; Decline is muted grey;
+     Delete is a restrained red outline. */
+  .btn-approve { background: var(--gold); color: var(--black); border: 1px solid var(--gold); }
+  .btn-approve:hover:not(:disabled) { background: var(--gold-dark); border-color: var(--gold-dark); }
+  .btn-decline { background: transparent; color: #999; border: 1px solid #555; }
+  .btn-decline:hover:not(:disabled) { color: var(--cream); border-color: #777; }
+  .btn-delete { background: transparent; color: var(--red); border: 1px solid var(--red); }
+  .btn-delete:hover:not(:disabled) { background: var(--red); color: var(--cream); }
+  .btn-view { background: var(--dark); color: var(--cream); border: 1px solid var(--gold-dark); }
+  .btn-view:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+  .btn-edit { background: transparent; color: var(--gold); border: 1px solid var(--gold); }
+  .btn-edit:hover:not(:disabled) { background: var(--gold); color: var(--black); }
   .action-btn:hover { opacity: 0.85; transform: translateY(-1px); }
   .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
   .applicant-name { font-weight: 600; color: var(--gold); font-size: 0.9rem; }
@@ -282,6 +290,14 @@
   .column-item input { width: 18px; height: 18px; accent-color: var(--gold); }
   .column-item label { color: var(--cream); font-size: 0.9rem; cursor: pointer; flex: 1; }
   .column-item .drag-handle { color: var(--gold); cursor: grab; }
+  .required-tag { color: var(--gold); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; border: 1px solid var(--gold-dark); border-radius: 3px; padding: 1px 6px; margin-left: 6px; white-space: nowrap; }
+  .col-move { display: flex; gap: 4px; margin-left: 8px; }
+  .col-move-btn {
+    width: 26px; height: 26px; padding: 0; background: var(--dark); border: 1px solid var(--gold-dark);
+    border-radius: 4px; color: var(--gold); font-size: 0.85rem; line-height: 1; cursor: pointer; transition: all 0.2s;
+  }
+  .col-move-btn:hover:not(:disabled) { border-color: var(--gold); background: var(--gold-dark); color: var(--black); }
+  .col-move-btn:disabled { opacity: 0.3; cursor: default; }
 
   /* Columns modal and misc theming */
   .column-modal .column-item { background: #000; }
@@ -794,7 +810,7 @@ setTimeout(function () {
 <div class="modal" id="columnModal">
   <div class="modal-content column-modal">
     <h3>Configure Columns</h3>
-    <p style="color:#aaa; margin-bottom:20px; font-size:0.9rem;">Drag to reorder, check/uncheck to show/hide. Required columns can be reordered but not hidden.</p>
+    <p style="color:#aaa; margin-bottom:20px; font-size:0.9rem;">Use the ↑ ↓ arrows or drag to reorder; tick or untick to show or hide a column. Columns marked <span class="required-tag">always shown</span> are required and cannot be hidden.</p>
     <div class="column-list" id="columnList"></div>
     <div class="modal-actions">
       <button class="modal-close" id="columnModalClose">Done</button>
@@ -2609,15 +2625,28 @@ function closeDetailModal() {
   detailModal.classList.remove('show');
 }
 
-// Modal action wrappers - close modal then perform action
+// Modal action wrappers. After a status action the admin must land back in
+// the same record's modal, not be dropped to the list: apply the change,
+// reload, then re-open the detail modal with the fresh data.
+let editOpenedFromDetail = false;
+
 function modalEditRecord(id) {
   closeDetailModal();
-  setTimeout(() => editRecord(id), 150);
+  setTimeout(() => {
+    editRecord(id);
+    editOpenedFromDetail = true;
+  }, 150);
 }
 
-function modalUpdateStatus(id, newStatus) {
-  closeDetailModal();
-  setTimeout(() => updateStatus(id, newStatus), 150);
+async function modalUpdateStatus(id, newStatus) {
+  const ok = await updateStatus(id, newStatus);
+  if (!ok) return;
+  const record = allRecords.find(r => r.id === id);
+  if (record) {
+    await viewRecord(id);
+  } else {
+    closeDetailModal();
+  }
 }
 
 // Open media in new tab modal
@@ -2629,6 +2658,7 @@ async function openMediaModal(url, isVideo) {
 
 // Edit record
 function editRecord(id) {
+  editOpenedFromDetail = false;
   // Skip edit for email_settings (uses form) and event_interest_subscriptions (composite key)
   if (currentTable === 'email_settings' || currentTable === 'event_interest_subscriptions') {
     return;
@@ -2882,7 +2912,11 @@ editForm.addEventListener('submit', async (e) => {
         .eq('id', currentRecordId);
       if (error) throw error;
       editModal.classList.remove('show');
-      loadData();
+      await loadData();
+      if (editOpenedFromDetail) {
+        editOpenedFromDetail = false;
+        if (allRecords.find(r => r.id === currentRecordId)) await viewRecord(currentRecordId);
+      }
     } catch (err) {
       alert('Error updating sponsor: ' + err.message);
     }
@@ -2909,7 +2943,12 @@ editForm.addEventListener('submit', async (e) => {
     alert('Error updating record: ' + result.error);
   } else {
     editModal.classList.remove('show');
-    loadData();
+    await loadData();
+    // When the edit was opened from the detail modal, land back on that record
+    if (editOpenedFromDetail) {
+      editOpenedFromDetail = false;
+      if (allRecords.find(r => r.id === currentRecordId)) await viewRecord(currentRecordId);
+    }
   }
 });
 
@@ -3267,12 +3306,13 @@ async function updateStatus(id, newStatus) {
   });
 
   const result = await response.json();
-  
+
   if (result.error) {
     alert('Error updating status: ' + result.error);
-  } else {
-    loadData();
+    return false;
   }
+  await loadData();
+  return true;
 }
 
 // Delete event
@@ -3316,18 +3356,60 @@ columnConfigBtn.addEventListener('click', () => {
 columnModalClose.addEventListener('click', () => columnModal.classList.remove('show'));
 columnModal.addEventListener('click', (e) => { if (e.target === columnModal) columnModal.classList.remove('show'); });
 
-function renderColumnConfig() {
-  const schema = tableSchemas[currentTable];
-  const visibleCols = getVisibleColumns(currentTable);
+// Columns in effective order: visible columns in saved order, then hidden columns.
+// Previously the modal always rendered schema order, so a saved reorder looked
+// like it had snapped back even though the table itself had reordered.
+function getOrderedColumnsForConfig(table) {
+  const schema = tableSchemas[table];
+  const visible = getVisibleColumns(table);
+  const ordered = [];
+  visible.forEach(key => {
+    const col = schema.allColumns.find(c => c.key === key);
+    if (col) ordered.push(col);
+  });
+  schema.allColumns.forEach(col => {
+    if (!visible.includes(col.key)) ordered.push(col);
+  });
+  return ordered;
+}
 
-  columnList.innerHTML = schema.allColumns.map((col, index) => {
+// Apply a new column order (array of keys), keeping visibility as-is
+function applyColumnOrder(newOrder) {
+  const previouslyVisible = new Set(getVisibleColumns(currentTable));
+  const visibleInNewOrder = newOrder.filter(k => previouslyVisible.has(k));
+  setVisibleColumns(currentTable, visibleInNewOrder);
+  renderTable();
+  renderColumnConfig();
+}
+
+// Move a column up or down in the list (works on touch devices, unlike drag-and-drop)
+function moveColumn(key, direction) {
+  const items = [...columnList.querySelectorAll('.column-item')];
+  const newOrder = items.map(i => i.dataset.key).filter(k => k);
+  const index = newOrder.indexOf(key);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= newOrder.length) return;
+  newOrder[index] = newOrder[target];
+  newOrder[target] = key;
+  applyColumnOrder(newOrder);
+}
+
+function renderColumnConfig() {
+  const visibleCols = getVisibleColumns(currentTable);
+  const orderedColumns = getOrderedColumnsForConfig(currentTable);
+
+  columnList.innerHTML = orderedColumns.map((col, index) => {
     const isVisible = visibleCols.includes(col.key);
     const isRequired = col.required || false;
     return `
       <div class="column-item" data-key="${col.key}" style="${isRequired ? 'opacity:0.7;' : ''}" draggable="true">
         <span class="drag-handle">⋮⋮</span>
-        <input type="checkbox" id="col_${col.key}" ${isVisible ? 'checked' : ''} ${isRequired ? 'disabled' : ''}>
-        <label for="col_${col.key}">${col.label}${isRequired ? ' (required)' : ''}</label>
+        <input type="checkbox" id="col_${col.key}" ${isVisible ? 'checked' : ''} ${isRequired ? 'disabled' : ''} title="${isRequired ? 'This column is required and always shown' : ''}">
+        <label for="col_${col.key}">${col.label}${isRequired ? ' <span class="required-tag">always shown</span>' : ''}</label>
+        <span class="col-move">
+          <button type="button" class="col-move-btn" data-key="${col.key}" data-dir="-1" ${index === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${col.label} up">↑</button>
+          <button type="button" class="col-move-btn" data-key="${col.key}" data-dir="1" ${index === orderedColumns.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${col.label} down">↓</button>
+        </span>
       </div>
     `;
   }).join('');
@@ -3345,6 +3427,15 @@ function renderColumnConfig() {
       setVisibleColumns(currentTable, cols);
       renderTable();
       renderColumnConfig();
+    });
+  });
+
+  // Up/down buttons for reordering (touch-friendly)
+  columnList.querySelectorAll('.col-move-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      moveColumn(btn.dataset.key, parseInt(btn.dataset.dir, 10));
     });
   });
 
@@ -3381,11 +3472,7 @@ function renderColumnConfig() {
       // hidden column was made visible again.
       const items = [...columnList.querySelectorAll('.column-item')];
       const newOrder = items.map(i => i.dataset.key).filter(k => k);
-      const previouslyVisible = new Set(getVisibleColumns(currentTable));
-      const visibleInNewOrder = newOrder.filter(k => previouslyVisible.has(k));
-      setVisibleColumns(currentTable, visibleInNewOrder);
-      renderTable();
-      renderColumnConfig();
+      applyColumnOrder(newOrder);
     });
   });
 }
