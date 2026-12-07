@@ -8,8 +8,7 @@
   function render(info) {
     if (!info || !info.build) return;
     el.textContent =
-      'Built ' + info.build + ' · ' + (info.buildTimeLocal || info.buildTime || '') +
-      ' (SAST) · commit ' + (info.commit || '?');
+      info.build + ' \u00b7 ' + (info.buildTimeLocal || info.buildTime || '') + ' SAST';
     el.title = 'Build ' + info.build + ' generated ' + (info.buildTime || '');
   }
 
