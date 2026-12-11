@@ -54,6 +54,7 @@ async function getEmailSettings() {
 }
 
 const { setCors } = require('../lib/cors');
+const { isValidPhone, isValidOptionalPhone } = require('../lib/validatePhone');
 const { EMAIL_FROM } = require('../lib/emailFrom');
 const { sendAutoReply } = require('../lib/autoReply');
 
@@ -144,6 +145,9 @@ async function submitOrganizer(req, res) {
     }
     if (!body.venue_location) {
       return res.status(400).json({ error: 'Venue location is required' });
+    }
+    if (!isValidPhone(body.phone)) {
+      return res.status(400).json({ error: 'Please enter a real phone number, for example 082 123 4567' });
     }
     if (!body.terms_accepted) {
       return res.status(400).json({ error: 'Please accept the terms and conditions' });
