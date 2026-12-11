@@ -54,6 +54,7 @@ async function getEmailSettings() {
 }
 
 const { setCors } = require('../lib/cors');
+const { isValidPhone, isValidOptionalPhone } = require('../lib/validatePhone');
 const { EMAIL_FROM } = require('../lib/emailFrom');
 const { sendAutoReply } = require('../lib/autoReply');
 
@@ -154,6 +155,16 @@ async function submitApplication(req, res) {
         status: 'error',
         message: `Missing required field(s): ${missing.join(', ')}`,
         missing
+      });
+    }
+
+    // A phone number that is not a phone number is refused here, not stored.
+    // "12345" and "abc-not-a-number" used to reach the database and the emails.
+    if (!isValidPhone(data.phone)) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Please enter a real phone number, for example 082 123 4567',
+        field: 'phone'
       });
     }
 
@@ -284,4 +295,3 @@ async function submitApplication(req, res) {
 }
 
 module.exports = handler;
-
