@@ -54,6 +54,7 @@ async function getEmailSettings() {
 }
 
 const { setCors } = require('../lib/cors');
+const { isValidOptionalPhone } = require('../lib/validatePhone');
 const { EMAIL_FROM } = require('../lib/emailFrom');
 const { sendAutoReply } = require('../lib/autoReply');
 
@@ -135,6 +136,12 @@ async function submitEventInterest(req, res) {
     }
     if (!body.email) {
       return res.status(400).json({ error: 'Email is required' });
+    }
+    if (!body.full_name || !String(body.full_name).trim()) {
+      return res.status(400).json({ error: 'Full name is required' });
+    }
+    if (!isValidOptionalPhone(body.phone)) {
+      return res.status(400).json({ error: 'Please enter a real phone number, for example 082 123 4567' });
     }
 
     // Get event details for emails
